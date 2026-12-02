@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#fff0f6">
     <title>DwiarCherry - Virtual Photobooth</title>
+
     <link rel="stylesheet" href="style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -14,8 +15,7 @@
 
 <body>
 
-<!-- ================= LOGIN ================= -->
-
+<!-- LOGIN -->
 <section id="loginPage" class="login-page">
     <div class="login-card">
 
@@ -26,28 +26,42 @@
         </div>
 
         <div class="login-tabs">
-            <button id="userTab" class="login-tab active"
-                onclick="showLogin('user')">User</button>
+            <button
+                type="button"
+                id="userTab"
+                class="login-tab active"
+                onclick="showLogin('user')">
+                User
+            </button>
 
-            <button id="adminTab" class="login-tab"
-                onclick="showLogin('admin')">Admin</button>
+            <button
+                type="button"
+                id="adminTab"
+                class="login-tab"
+                onclick="showLogin('admin')">
+                Admin
+            </button>
         </div>
 
         <!-- USER LOGIN -->
         <form id="userLoginForm" class="login-form">
+
             <div class="login-heading">
                 <h2>Halo, Cherry!</h2>
                 <p>Masukkan nama kamu untuk mulai.</p>
             </div>
 
             <label for="userName">Nama pengguna</label>
+
             <input
                 type="text"
                 id="userName"
-                placeholder="Contoh: Dwi Astuti"
+                name="username"
+                placeholder="Isi nama anda"
                 maxlength="30"
                 required
-                autocomplete="name"
+                autocomplete="off"
+                autocapitalize="words"
             >
 
             <button type="submit" class="primary-btn">
@@ -59,6 +73,7 @@
 
         <!-- ADMIN LOGIN -->
         <form id="adminLoginForm" class="login-form hidden">
+
             <div class="admin-label">KHUSUS ADMIN</div>
 
             <div class="login-heading">
@@ -67,19 +82,23 @@
             </div>
 
             <label for="adminUsername">Email Admin</label>
+
             <input
                 type="email"
                 id="adminUsername"
-                placeholder="Email admin"
+                name="adminEmail"
+                placeholder="Isi email admin"
                 required
                 autocomplete="username"
             >
 
             <label for="adminPassword">Password</label>
+
             <input
                 type="password"
                 id="adminPassword"
-                placeholder="Password admin"
+                name="adminPassword"
+                placeholder="Isi password admin"
                 required
                 autocomplete="current-password"
             >
@@ -95,26 +114,27 @@
 </section>
 
 
-<!-- ================= USER APP ================= -->
-
+<!-- USER APP -->
 <div id="userApp" class="app hidden">
 
     <header class="topbar">
+
         <a class="logo" href="#" onclick="showUserPage('home')">
             Dwiar<span>Cherry</span>
         </a>
 
         <nav class="main-nav">
-            <button onclick="showUserPage('home')">Beranda</button>
-            <button onclick="showUserPage('photobooth')">Photobooth</button>
-            <button onclick="showUserPage('gallery')">Galeri Saya</button>
-            <button onclick="showUserPage('public')">Publik</button>
+            <button type="button" onclick="showUserPage('home')">Beranda</button>
+            <button type="button" onclick="showUserPage('photobooth')">Photobooth</button>
+            <button type="button" onclick="showUserPage('gallery')">Galeri Saya</button>
+            <button type="button" onclick="showUserPage('public')">Publik</button>
         </nav>
 
         <div class="user-menu">
             <span id="userDisplayName">Pengguna</span>
-            <button onclick="logout()" class="logout-btn">Keluar</button>
+            <button type="button" onclick="logout()" class="logout-btn">Keluar</button>
         </div>
+
     </header>
 
 
@@ -122,12 +142,17 @@
     <main id="userHome" class="page">
 
         <section class="hero">
+
             <div class="hero-text">
                 <span class="eyebrow">YOUR LITTLE PHOTO SPACE</span>
+
                 <h1>Capture your<br><span>lovely moments.</span></h1>
+
                 <p>Abadikan momen seru dan simpan kenanganmu di DwiarCherry.</p>
 
-                <button class="primary-btn"
+                <button
+                    type="button"
+                    class="primary-btn"
                     onclick="showUserPage('photobooth')">
                     Mulai Foto
                 </button>
@@ -137,9 +162,11 @@
                 <div class="hero-photo">♡</div>
                 <span class="floating-cherry">✿</span>
             </div>
+
         </section>
 
         <section class="stats-grid">
+
             <div class="stat-card">
                 <span>Foto Saya</span>
                 <strong id="homePhotoCount">0</strong>
@@ -149,6 +176,7 @@
                 <span>Foto Publik</span>
                 <strong id="homePublicCount">0</strong>
             </div>
+
         </section>
 
         <section class="section-heading">
@@ -160,21 +188,21 @@
 
         <div class="feature-grid">
 
-            <button class="feature-card"
+            <button type="button" class="feature-card"
                 onclick="showUserPage('photobooth')">
                 <span class="feature-icon">♡</span>
                 <h3>Photobooth</h3>
                 <p>Ambil foto dengan filter dan bingkai lucu.</p>
             </button>
 
-            <button class="feature-card"
+            <button type="button" class="feature-card"
                 onclick="showUserPage('gallery')">
                 <span class="feature-icon">▧</span>
                 <h3>Galeri Saya</h3>
                 <p>Lihat seluruh koleksi fotomu.</p>
             </button>
 
-            <button class="feature-card"
+            <button type="button" class="feature-card"
                 onclick="showUserPage('public')">
                 <span class="feature-icon">◎</span>
                 <h3>Publik</h3>
@@ -182,11 +210,11 @@
             </button>
 
         </div>
+
     </main>
 
 
-    <!-- ================= PHOTOBOOTH ================= -->
-
+    <!-- PHOTOBOOTH -->
     <main id="photoboothPage" class="page hidden">
 
         <section class="section-heading">
@@ -207,6 +235,7 @@
                 </div>
 
                 <div class="camera-screen">
+
                     <video id="cameraVideo" autoplay playsinline muted></video>
 
                     <div id="cameraPlaceholder" class="camera-placeholder">
@@ -217,20 +246,23 @@
                     <div id="cameraCountdown" class="camera-countdown hidden">
                         3
                     </div>
+
                 </div>
 
                 <div class="camera-actions">
-                    <button id="startCameraBtn" class="primary-btn">
+
+                    <button type="button" id="startCameraBtn" class="primary-btn">
                         Buka Kamera
                     </button>
 
-                    <button id="captureBtn" class="primary-btn" disabled>
+                    <button type="button" id="captureBtn" class="primary-btn" disabled>
                         Ambil Foto
                     </button>
 
-                    <button id="stopCameraBtn" class="secondary-btn">
+                    <button type="button" id="stopCameraBtn" class="secondary-btn">
                         Matikan Kamera
                     </button>
+
                 </div>
 
             </section>
@@ -245,11 +277,11 @@
                     <label>Mode Foto</label>
 
                     <div class="choice-row">
-                        <button class="choice-btn active" data-mode="single">
+                        <button type="button" class="choice-btn active" data-mode="single">
                             Single
                         </button>
 
-                        <button class="choice-btn" data-mode="strip">
+                        <button type="button" class="choice-btn" data-mode="strip">
                             4 Strip
                         </button>
                     </div>
@@ -259,10 +291,10 @@
                     <label>Timer</label>
 
                     <div class="choice-row">
-                        <button class="timer-btn active" data-timer="0">0s</button>
-                        <button class="timer-btn" data-timer="3">3s</button>
-                        <button class="timer-btn" data-timer="5">5s</button>
-                        <button class="timer-btn" data-timer="10">10s</button>
+                        <button type="button" class="timer-btn active" data-timer="0">0s</button>
+                        <button type="button" class="timer-btn" data-timer="3">3s</button>
+                        <button type="button" class="timer-btn" data-timer="5">5s</button>
+                        <button type="button" class="timer-btn" data-timer="10">10s</button>
                     </div>
                 </div>
 
@@ -270,37 +302,14 @@
                     <label>Filter Kamera</label>
 
                     <div class="filter-grid">
-                        <button class="filter-btn active" data-filter="none">
-                            Original
-                        </button>
-
-                        <button class="filter-btn" data-filter="soft">
-                            Soft Glow
-                        </button>
-
-                        <button class="filter-btn" data-filter="vintage">
-                            Vintage
-                        </button>
-
-                        <button class="filter-btn" data-filter="rosy">
-                            Rosy
-                        </button>
-
-                        <button class="filter-btn" data-filter="dreamy">
-                            Dreamy
-                        </button>
-
-                        <button class="filter-btn" data-filter="y2k">
-                            Y2K Flash
-                        </button>
-
-                        <button class="filter-btn" data-filter="mono">
-                            B&W
-                        </button>
-
-                        <button class="filter-btn" data-filter="warm">
-                            Warm Film
-                        </button>
+                        <button type="button" class="filter-btn active" data-filter="none">Original</button>
+                        <button type="button" class="filter-btn" data-filter="soft">Soft Glow</button>
+                        <button type="button" class="filter-btn" data-filter="vintage">Vintage</button>
+                        <button type="button" class="filter-btn" data-filter="rosy">Rosy</button>
+                        <button type="button" class="filter-btn" data-filter="dreamy">Dreamy</button>
+                        <button type="button" class="filter-btn" data-filter="y2k">Y2K Flash</button>
+                        <button type="button" class="filter-btn" data-filter="mono">B&W</button>
+                        <button type="button" class="filter-btn" data-filter="warm">Warm Film</button>
                     </div>
                 </div>
 
@@ -310,8 +319,7 @@
                         <span id="beautyValue">0</span>
                     </label>
 
-                    <input type="range" id="beautyRange"
-                        min="0" max="10" value="0">
+                    <input type="range" id="beautyRange" min="0" max="10" value="0">
                 </div>
 
                 <div class="setting-group">
@@ -329,6 +337,7 @@
                 </div>
 
             </aside>
+
         </div>
 
 
@@ -350,33 +359,28 @@
 
                 <div class="setting-group">
                     <label for="brightnessRange">Kecerahan</label>
-                    <input type="range" id="brightnessRange"
-                        min="50" max="150" value="100">
+                    <input type="range" id="brightnessRange" min="50" max="150" value="100">
                 </div>
 
                 <div class="setting-group">
                     <label for="contrastRange">Kontras</label>
-                    <input type="range" id="contrastRange"
-                        min="50" max="150" value="100">
+                    <input type="range" id="contrastRange" min="50" max="150" value="100">
                 </div>
 
                 <div class="setting-group">
                     <label for="captionInput">Caption Foto</label>
-                    <input type="text" id="captionInput"
-                        placeholder="Tulis cerita fotomu...">
+                    <input type="text" id="captionInput" placeholder="Tulis cerita fotomu...">
                 </div>
 
                 <div class="setting-group">
                     <label>Privasi Foto</label>
 
                     <div class="choice-row">
-                        <button class="visibility-btn active"
-                            data-visibility="private">
+                        <button type="button" class="visibility-btn active" data-visibility="private">
                             Pribadi
                         </button>
 
-                        <button class="visibility-btn"
-                            data-visibility="public">
+                        <button type="button" class="visibility-btn" data-visibility="public">
                             Publik
                         </button>
                     </div>
@@ -387,23 +391,23 @@
                 </div>
 
                 <div class="editor-actions">
-                    <button id="retakeBtn" class="secondary-btn">
+                    <button type="button" id="retakeBtn" class="secondary-btn">
                         Foto Ulang
                     </button>
 
-                    <button id="savePhotoBtn" class="primary-btn">
+                    <button type="button" id="savePhotoBtn" class="primary-btn">
                         Simpan Foto
                     </button>
                 </div>
 
             </div>
+
         </section>
 
     </main>
 
 
-    <!-- ================= MY GALLERY ================= -->
-
+    <!-- MY GALLERY -->
     <main id="myGalleryPage" class="page hidden">
 
         <section class="section-heading">
@@ -413,24 +417,16 @@
                 <p>Semua foto yang sudah kamu simpan.</p>
             </div>
 
-            <button class="primary-btn"
+            <button type="button" class="primary-btn"
                 onclick="showUserPage('photobooth')">
                 Ambil Foto
             </button>
         </section>
 
         <div class="gallery-tabs">
-            <button class="gallery-tab active" data-gallery="all">
-                Semua
-            </button>
-
-            <button class="gallery-tab" data-gallery="public">
-                Publik
-            </button>
-
-            <button class="gallery-tab" data-gallery="private">
-                Pribadi
-            </button>
+            <button type="button" class="gallery-tab active" data-gallery="all">Semua</button>
+            <button type="button" class="gallery-tab" data-gallery="public">Publik</button>
+            <button type="button" class="gallery-tab" data-gallery="private">Pribadi</button>
         </div>
 
         <div id="userPhotoGallery" class="photo-grid">
@@ -444,8 +440,7 @@
     </main>
 
 
-    <!-- ================= PUBLIC SOCIAL FEED ================= -->
-
+    <!-- PUBLIC FEED -->
     <main id="publicPage" class="page hidden">
 
         <section class="section-heading">
@@ -459,17 +454,13 @@
         <div class="public-layout">
 
             <section class="public-feed">
-
                 <div id="publicPhotoFeed">
-
                     <div class="empty-state">
                         <span>♡</span>
                         <h3>Belum ada postingan</h3>
                         <p>Jadilah yang pertama membagikan foto!</p>
                     </div>
-
                 </div>
-
             </section>
 
             <aside class="public-sidebar">
@@ -484,8 +475,7 @@
     </main>
 
 
-    <!-- ================= USER PROFILE ================= -->
-
+    <!-- USER PROFILE -->
     <main id="userProfilePage" class="page hidden">
 
         <section class="section-heading">
@@ -500,6 +490,7 @@
             <div class="profile-avatar">♡</div>
             <h2 id="profileName">Pengguna</h2>
             <p>Cherry Member</p>
+
             <div class="profile-stats">
                 <div>
                     <strong id="profilePhotoCount">0</strong>
@@ -513,8 +504,7 @@
 </div>
 
 
-<!-- ================= ADMIN APP ================= -->
-
+<!-- ADMIN APP -->
 <div id="adminApp" class="app hidden">
 
     <header class="topbar admin-topbar">
@@ -529,13 +519,13 @@
         </div>
 
         <nav class="main-nav">
-            <button onclick="showAdminPage('home')">Dashboard</button>
-            <button onclick="showAdminPage('users')">Pengguna</button>
-            <button onclick="showAdminPage('gallery')">Semua Foto</button>
-            <button onclick="showAdminPage('comments')">Komentar</button>
+            <button type="button" onclick="showAdminPage('home')">Dashboard</button>
+            <button type="button" onclick="showAdminPage('users')">Pengguna</button>
+            <button type="button" onclick="showAdminPage('gallery')">Semua Foto</button>
+            <button type="button" onclick="showAdminPage('comments')">Komentar</button>
         </nav>
 
-        <button onclick="logout()" class="logout-btn">
+        <button type="button" onclick="logout()" class="logout-btn">
             Keluar
         </button>
 
@@ -606,7 +596,7 @@
     </main>
 
 
-    <!-- ADMIN ALL PHOTOS -->
+    <!-- ADMIN GALLERY -->
     <main id="adminGalleryPage" class="page hidden">
 
         <section class="section-heading">
@@ -617,14 +607,9 @@
         </section>
 
         <div class="gallery-tabs">
-            <button class="admin-photo-filter active"
-                data-admin-filter="all">Semua</button>
-
-            <button class="admin-photo-filter"
-                data-admin-filter="public">Publik</button>
-
-            <button class="admin-photo-filter"
-                data-admin-filter="private">Pribadi</button>
+            <button type="button" class="admin-photo-filter active" data-admin-filter="all">Semua</button>
+            <button type="button" class="admin-photo-filter" data-admin-filter="public">Publik</button>
+            <button type="button" class="admin-photo-filter" data-admin-filter="private">Pribadi</button>
         </div>
 
         <div id="adminPhotoGallery" class="photo-grid">
@@ -653,8 +638,7 @@
 </div>
 
 
-<!-- ================= JAVASCRIPT ================= -->
-
+<!-- JAVASCRIPT -->
 <script src="script.js"></script>
 
 <script>

@@ -1,281 +1,393 @@
 
-/* =====================================
-   DWIARCHERRY - MAIN SCRIPT
-===================================== */
+/* ==========================================
+   DWIARCHERRY
+   Supabase + Photobooth + Social Gallery
+========================================== */
 
-const ADMIN_USERNAME = "admin";
-const ADMIN_PASSWORD = "cherry123";
+const SUPABASE_URL = "https://khtdlhepmmrlkewmwaus.supabase.co";
+const SUPABASE_KEY = "sb_publishable_fXa7Pt31X7UqjctkLkXf3Q_5MpT6jy3";
+const BUCKET_NAME = "dwiarcherry";
 
-const USERS_KEY = "dwiar_users";
-const PHOTOS_KEY = "dwiar_photos";
-
+let db = null;
 let currentUser = null;
+let currentProfile = null;
 let currentRole = null;
 
 let cameraStream = null;
-let selectedTimer = 5;
 let selectedMode = "single";
+let selectedTimer = 0;
 let selectedFilter = "none";
-let beautyValue = 0;
-let isCapturing = false;
+let selectedFrame = "none";
+let selectedVisibility = "private";
 
+let editorOriginalCanvas = null;
+let currentEditorPhoto = null;
 
-/* =====================================
-   STORAGE
-===================================== */
+let userGalleryFilter = "all";
+let adminGalleryFilter = "all";
 
-function getUsers() {
+const $ = id => document.getElementById(id);
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/* ==========================================
+   LOAD SUPABASE
+========================================== */
+
+function loadSupabase() {
+    return new Promise((resolve, reject) => {
+        if (window.supabase) {
+            resolve();
+            return;
+        }
+
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+
+        script.onload = resolve;
+        script.onerror = () => reject(
+            new Error("Supabase gagal dimuat.")
+        );
+
+        document.head.appendChild(script);
+    });
+}
+
+async function initializeApp() {
     try {
-        return JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-    } catch {
-        return [];
+        await loadSupabase();
+
+        db = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        );
+
+        prepareLoginForms();
+        attachEvents();
+
+        const { data, error } = await db.auth.getSession();
+
+        if (error) throw error;
+
+        if (data.session) {
+            await restoreSession(data.session.user);
+        } else {
+            showLogin("user");
+        }
+
+    } catch (error) {
+        console.error(error);
+        alert("Gagal menghubungkan DwiarCherry dengan Supabase.");
     }
 }
 
-function saveUsers(users) {
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-}
-
-function getPhotos() {
-    try {
-        return JSON.parse(localStorage.getItem(PHOTOS_KEY)) || [];
-    } catch {
-        return [];
-    }
-}
-
-function savePhotos(photos) {
-    localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
-}
-
-function getUserPhotos() {
-    return getPhotos().filter(photo => photo.user === currentUser);
-}
-
-
-/* =====================================
-   LOGIN
-===================================== */
+/* ==========================================
+   LOGIN PAGE
+========================================== */
 
 function showLogin(type) {
-    const userForm = document.getElementById("userLoginForm");
-    const adminForm = document.getElementById("adminLoginForm");
+    $("loginPage").classList.remove("hidden");
+    $("userApp").classList.add("hidden");
+    $("adminApp").classList.add("hidden");
 
-    const userTab = document.getElementById("userTab");
-    const adminTab = document.getElementById("adminTab");
+    $("userLoginForm").classList.toggle("hidden", type !== "user");
+    $("adminLoginForm").classList.toggle("hidden", type !== "admin");
 
-    userForm.classList.toggle("hidden", type !== "user");
-    adminForm.classList.toggle("hidden", type !== "admin");
-
-    userTab.classList.toggle("active", type === "user");
-    adminTab.classList.toggle("active", type === "admin");
+    $("userTab").classList.toggle("active", type === "user");
+    $("adminTab").classList.toggle("active", type === "admin");
 }
 
-document.getElementById("userLoginForm").addEventListener("submit", function(event) {
+function prepareLoginForms() {
+    const userForm = $("userLoginForm");
+
+    if (!userForm || $("userRegisterNote")) return;
+
+    const note = document.createElement("p");
+    note.id = "userRegisterNote";
+    note.className = "login-note";
+    note.textContent =
+        "Nama digunakan untuk membuat identitas akun kamu.";
+
+    userForm.appendChild(note);
+}
+
+async function getProfile(userId) {
+    const { data, error } = await db
+        .from("profiles")
+        .select("id, username, role")
+        .eq("id", userId)
+        .maybeSingle();
+
+    if (error) throw error;
+
+    return data;
+}
+
+/* ==========================================
+   USER LOGIN - ANONYMOUS AUTH
+========================================== */
+
+async function loginUser(event) {
     event.preventDefault();
 
-    const name = document.getElementById("userName").value.trim();
+    const username = $("userName").value.trim();
 
-    if (!name) {
-        alert("Silakan masukkan nama terlebih dahulu.");
+    if (username.length < 2) {
+        alert("Nama minimal 2 karakter.");
         return;
     }
 
-    currentUser = name;
-    currentRole = "user";
+    if (username.length > 30) {
+        alert("Nama maksimal 30 karakter.");
+        return;
+    }
 
-    let users = getUsers();
+    const button = $("userLoginForm").querySelector("button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Memproses...";
 
-    const existingUser = users.find(
-        user => user.name.toLowerCase() === name.toLowerCase()
-    );
-
-    if (!existingUser) {
-        users.push({
-            name: name,
-            joined: new Date().toLocaleDateString("id-ID")
+    try {
+        // Buat identitas akun tanpa password.
+        const { data, error } = await db.auth.signInAnonymously({
+            options: {
+                data: {
+                    username: username
+                }
+            }
         });
 
-        saveUsers(users);
+        if (error) throw error;
+
+        currentUser = data.user;
+
+        // Trigger Supabase membuat profil otomatis.
+        await wait(500);
+
+        currentProfile = await getProfile(currentUser.id);
+
+        if (!currentProfile) {
+            throw new Error("Profil pengguna belum berhasil dibuat.");
+        }
+
+        if (currentProfile.role === "admin") {
+            await db.auth.signOut();
+            throw new Error("Akun Admin tidak dapat masuk melalui login User.");
+        }
+
+        currentRole = "user";
+
+        await enterUserApp();
+
+    } catch (error) {
+        console.error(error);
+        alert("Login gagal: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Masuk sebagai User";
     }
+}
 
-    document.getElementById("loginPage").classList.add("hidden");
-    document.getElementById("adminApp").classList.add("hidden");
-    document.getElementById("userApp").classList.remove("hidden");
+/* ==========================================
+   ADMIN LOGIN
+========================================== */
 
-    document.getElementById("userHeaderName").textContent = name;
-    document.getElementById("welcomeName").textContent = name;
-
-    showUserPage("userHome");
-    refreshUserGallery();
-});
-
-
-document.getElementById("adminLoginForm").addEventListener("submit", function(event) {
+async function loginAdmin(event) {
     event.preventDefault();
 
-    const username = document.getElementById("adminUsername").value.trim();
-    const password = document.getElementById("adminPassword").value;
+    const email = $("adminUsername").value.trim();
+    const password = $("adminPassword").value;
 
-    if (
-        username === ADMIN_USERNAME &&
-        password === ADMIN_PASSWORD
-    ) {
-        currentUser = null;
+    const button = $("adminLoginForm").querySelector("button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Memeriksa...";
+
+    try {
+        const { data, error } = await db.auth.signInWithPassword({
+            email,
+            password
+        });
+
+        if (error) throw error;
+
+        currentUser = data.user;
+        currentProfile = await getProfile(currentUser.id);
+
+        if (!currentProfile || currentProfile.role !== "admin") {
+            await db.auth.signOut();
+
+            currentUser = null;
+            currentProfile = null;
+
+            throw new Error("Akun ini bukan akun Admin.");
+        }
+
         currentRole = "admin";
 
-        document.getElementById("loginPage").classList.add("hidden");
-        document.getElementById("userApp").classList.add("hidden");
-        document.getElementById("adminApp").classList.remove("hidden");
+        await enterAdminApp();
 
-        showAdminPage("adminHome");
-        refreshAdminDashboard();
-
-    } else {
-        alert("Username atau password admin salah.");
+    } catch (error) {
+        console.error(error);
+        alert("Login Admin gagal: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Masuk sebagai Admin";
     }
-});
+}
 
+/* ==========================================
+   RESTORE SESSION
+========================================== */
 
-/* =====================================
+async function restoreSession(user) {
+    try {
+        currentUser = user;
+        currentProfile = await getProfile(user.id);
+
+        if (!currentProfile) {
+            showLogin("user");
+            return;
+        }
+
+        if (currentProfile.role === "admin") {
+            currentRole = "admin";
+            await enterAdminApp();
+        } else {
+            currentRole = "user";
+            await enterUserApp();
+        }
+
+    } catch (error) {
+        console.error(error);
+        showLogin("user");
+    }
+}
+
+/* ==========================================
+   ENTER USER / ADMIN
+========================================== */
+
+async function enterUserApp() {
+    $("loginPage").classList.add("hidden");
+    $("adminApp").classList.add("hidden");
+    $("userApp").classList.remove("hidden");
+
+    $("userDisplayName").textContent = currentProfile.username;
+    $("profileName").textContent = currentProfile.username;
+
+    showUserPage("home");
+
+    await refreshUserGallery();
+    await refreshPublicFeed();
+    await refreshHomeStats();
+}
+
+async function enterAdminApp() {
+    $("loginPage").classList.add("hidden");
+    $("userApp").classList.add("hidden");
+    $("adminApp").classList.remove("hidden");
+
+    showAdminPage("home");
+
+    await refreshAdminDashboard();
+    await renderAdminUsers();
+    await renderAdminGallery();
+    await renderAdminComments();
+}
+
+/* ==========================================
+   PAGE NAVIGATION
+========================================== */
+
+const userPages = {
+    home: "userHome",
+    photobooth: "photoboothPage",
+    gallery: "myGalleryPage",
+    public: "publicPage",
+    profile: "userProfilePage"
+};
+
+function showUserPage(page) {
+    Object.values(userPages).forEach(id => {
+        $(id).classList.add("hidden");
+    });
+
+    if (userPages[page]) {
+        $(userPages[page]).classList.remove("hidden");
+    }
+
+    if (page === "photobooth") {
+        stopCameraIfNeeded();
+    }
+
+    if (page === "public" && db) {
+        refreshPublicFeed();
+    }
+
+    if (page === "gallery" && db) {
+        refreshUserGallery();
+    }
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+const adminPages = {
+    home: "adminHome",
+    users: "adminUsersPage",
+    gallery: "adminGalleryPage",
+    comments: "adminCommentsPage"
+};
+
+function showAdminPage(page) {
+    Object.values(adminPages).forEach(id => {
+        $(id).classList.add("hidden");
+    });
+
+    if (adminPages[page]) {
+        $(adminPages[page]).classList.remove("hidden");
+    }
+
+    if (!db) return;
+
+    if (page === "home") refreshAdminDashboard();
+    if (page === "users") renderAdminUsers();
+    if (page === "gallery") renderAdminGallery();
+    if (page === "comments") renderAdminComments();
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ==========================================
    LOGOUT
-===================================== */
+========================================== */
 
-function logout() {
+async function logout() {
     stopCamera();
 
+    try {
+        await db.auth.signOut();
+    } catch (error) {
+        console.error(error);
+    }
+
     currentUser = null;
+    currentProfile = null;
     currentRole = null;
 
-    document.getElementById("userApp").classList.add("hidden");
-    document.getElementById("adminApp").classList.add("hidden");
-    document.getElementById("loginPage").classList.remove("hidden");
-
-    document.getElementById("userLoginForm").reset();
-    document.getElementById("adminLoginForm").reset();
+    $("userLoginForm").reset();
+    $("adminLoginForm").reset();
 
     showLogin("user");
 }
 
-
-/* =====================================
-   USER NAVIGATION
-===================================== */
-
-function showUserPage(pageId, button) {
-    if (currentRole !== "user") return;
-
-    const pages = [
-        "userHome",
-        "photoboothPage",
-        "myGalleryPage"
-    ];
-
-    pages.forEach(id => {
-        document.getElementById(id).classList.toggle(
-            "hidden",
-            id !== pageId
-        );
-    });
-
-    document.querySelectorAll("#userApp .nav-button").forEach(nav => {
-        nav.classList.remove("active");
-    });
-
-    if (button) {
-        button.classList.add("active");
-    } else {
-        const navButtons = document.querySelectorAll("#userApp .nav-button");
-
-        navButtons.forEach(nav => {
-            if (
-                (pageId === "userHome" && nav.textContent.includes("Beranda")) ||
-                (pageId === "photoboothPage" && nav.textContent.includes("Photobooth")) ||
-                (pageId === "myGalleryPage" && nav.textContent.includes("Galeri"))
-            ) {
-                nav.classList.add("active");
-            }
-        });
-    }
-
-    if (pageId !== "photoboothPage") {
-        stopCamera();
-    }
-
-    if (pageId === "myGalleryPage") {
-        refreshUserGallery();
-    }
-
-    if (pageId === "userHome") {
-        refreshUserGallery();
-    }
-}
-
-
-/* =====================================
-   ADMIN NAVIGATION
-===================================== */
-
-function showAdminPage(pageId, button) {
-    if (currentRole !== "admin") return;
-
-    const pages = [
-        "adminHome",
-        "adminUsersPage",
-        "adminGalleryPage"
-    ];
-
-    pages.forEach(id => {
-        document.getElementById(id).classList.toggle(
-            "hidden",
-            id !== pageId
-        );
-    });
-
-    document.querySelectorAll("#adminApp .nav-button").forEach(nav => {
-        nav.classList.remove("active");
-    });
-
-    if (button) {
-        button.classList.add("active");
-    } else {
-        const navButtons = document.querySelectorAll("#adminApp .nav-button");
-
-        navButtons.forEach(nav => {
-            if (
-                (pageId === "adminHome" && nav.textContent.includes("Dashboard")) ||
-                (pageId === "adminUsersPage" && nav.textContent.includes("Data User")) ||
-                (pageId === "adminGalleryPage" && nav.textContent.includes("Semua Foto"))
-            ) {
-                nav.classList.add("active");
-            }
-        });
-    }
-
-    if (pageId === "adminHome") refreshAdminDashboard();
-    if (pageId === "adminUsersPage") renderAdminUsers();
-    if (pageId === "adminGalleryPage") renderAdminGallery();
-}
-
-
-/* =====================================
+/* ==========================================
    CAMERA
-===================================== */
+========================================== */
 
 async function startCamera() {
-    if (currentRole !== "user") return;
-
-    const video = document.getElementById("cameraVideo");
-    const placeholder = document.getElementById("cameraPlaceholder");
-    const status = document.getElementById("cameraStatus");
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert("Kamera membutuhkan browser yang mendukung HTTPS. Buka website melalui GitHub Pages.");
-        return;
-    }
-
     try {
-        stopCamera();
+        if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Browser tidak mendukung akses kamera.");
+        }
 
         cameraStream = await navigator.mediaDevices.getUserMedia({
             video: {
@@ -286,21 +398,20 @@ async function startCamera() {
             audio: false
         });
 
-        video.srcObject = cameraStream;
+        $("cameraVideo").srcObject = cameraStream;
+        $("cameraVideo").classList.remove("hidden");
+        $("cameraPlaceholder").classList.add("hidden");
 
-        await video.play();
+        $("cameraStatus").textContent = "Kamera aktif";
+        $("startCameraBtn").disabled = true;
+        $("captureBtn").disabled = false;
 
-        placeholder.classList.add("hidden");
-        status.textContent = "CAMERA ON";
-
-        applyCameraEffects();
+        applyCameraFilter();
 
     } catch (error) {
-        console.error(error);
-        alert("Kamera tidak dapat dibuka. Periksa izin kamera pada browser kamu.");
+        alert("Kamera tidak dapat dibuka: " + error.message);
     }
 }
-
 
 function stopCamera() {
     if (cameraStream) {
@@ -308,175 +419,74 @@ function stopCamera() {
         cameraStream = null;
     }
 
-    const video = document.getElementById("cameraVideo");
+    $("cameraVideo").srcObject = null;
+    $("cameraVideo").style.filter = "";
 
-    if (video) {
-        video.pause();
-        video.srcObject = null;
-        video.style.filter = "";
-        video.className = "";
+    $("cameraVideo").classList.add("hidden");
+    $("cameraPlaceholder").classList.remove("hidden");
+
+    $("cameraStatus").textContent = "Kamera belum aktif";
+    $("startCameraBtn").disabled = false;
+    $("captureBtn").disabled = true;
+}
+
+function stopCameraIfNeeded() {
+    if (cameraStream && !cameraStream.active) {
+        stopCamera();
+    }
+}
+
+/* ==========================================
+   FILTERS
+========================================== */
+
+const cameraFilters = {
+    none: "none",
+    soft: "brightness(1.08) contrast(.92) saturate(1.08)",
+    vintage: "sepia(.35) contrast(.9) saturate(.8)",
+    rosy: "sepia(.12) saturate(1.35) hue-rotate(320deg)",
+    dreamy: "brightness(1.12) saturate(1.12) contrast(.85)",
+    y2k: "contrast(1.2) saturate(1.45) brightness(1.08)",
+    mono: "grayscale(1) contrast(1.1)",
+    warm: "sepia(.22) saturate(1.25) brightness(1.05)"
+};
+
+function applyCameraFilter() {
+    if (!cameraStream) return;
+
+    const beauty = Number($("beautyRange").value);
+
+    let filter = cameraFilters[selectedFilter] || "none";
+
+    if (beauty > 0) {
+        filter += ` blur(${beauty * 0.025}px)`;
     }
 
-    const placeholder = document.getElementById("cameraPlaceholder");
-    const status = document.getElementById("cameraStatus");
-
-    if (placeholder) placeholder.classList.remove("hidden");
-    if (status) status.textContent = "CAMERA OFF";
+    $("cameraVideo").style.filter = filter;
+    $("beautyValue").textContent = beauty;
 }
 
+/* ==========================================
+   PHOTO CAPTURE
+========================================== */
 
-/* =====================================
-   FILTER CAMERA
-===================================== */
-
-const filterNames = [
-    "none",
-    "soft",
-    "vintage",
-    "rosy",
-    "dreamy",
-    "y2k",
-    "mono",
-    "warm"
-];
-
-function applyCameraEffects() {
-    const video = document.getElementById("cameraVideo");
-
-    filterNames.forEach(name => {
-        video.classList.remove("filter-" + name);
-    });
-
-    if (selectedFilter !== "none") {
-        video.classList.add("filter-" + selectedFilter);
-    }
-
-    const beautyBlur = beautyValue / 100 * 1.2;
-
-    const beautyBrightness = 1 + (beautyValue / 100 * 0.08);
-
-    const computedFilter = getComputedStyle(video).filter;
-
-    video.style.filter =
-        computedFilter +
-        " blur(" + beautyBlur + "px)" +
-        " brightness(" + beautyBrightness + ")";
-}
-
-
-document.querySelectorAll(".filter-btn").forEach(button => {
-    button.addEventListener("click", function() {
-        selectedFilter = this.dataset.filter;
-
-        document.querySelectorAll(".filter-btn").forEach(item => {
-            item.classList.remove("selected");
-        });
-
-        this.classList.add("selected");
-
-        applyCameraEffects();
-    });
-});
-
-
-/* =====================================
-   BEAUTY EFFECT
-===================================== */
-
-const beautyRange = document.getElementById("beautyRange");
-const beautyText = document.getElementById("beautyValue");
-
-beautyRange.addEventListener("input", function() {
-    beautyValue = Number(this.value);
-
-    beautyText.textContent = beautyValue + "%";
-
-    applyCameraEffects();
-});
-
-
-/* =====================================
-   PHOTO MODE
-===================================== */
-
-document.querySelectorAll("[data-mode]").forEach(button => {
-    button.addEventListener("click", function() {
-        selectedMode = this.dataset.mode;
-
-        document.querySelectorAll("[data-mode]").forEach(item => {
-            item.classList.remove("selected");
-        });
-
-        this.classList.add("selected");
-    });
-});
-
-
-/* =====================================
-   TIMER
-===================================== */
-
-document.querySelectorAll("[data-timer]").forEach(button => {
-    button.addEventListener("click", function() {
-        selectedTimer = Number(this.dataset.timer);
-
-        document.querySelectorAll("[data-timer]").forEach(item => {
-            item.classList.remove("selected");
-        });
-
-        this.classList.add("selected");
-    });
-});
-
-
-async function runCountdown() {
-    const countdown = document.getElementById("cameraCountdown");
-
-    for (let number = selectedTimer; number > 0; number--) {
-        countdown.textContent = number;
-        await wait(1000);
-    }
-
-    countdown.textContent = "CHEESE!";
-    await wait(400);
-
-    countdown.textContent = "";
-}
-
-
-function wait(milliseconds) {
-    return new Promise(resolve => setTimeout(resolve, milliseconds));
-}
-
-
-/* =====================================
-   TAKE PHOTO
-===================================== */
-
-function capturePhoto() {
-    const video = document.getElementById("cameraVideo");
+function captureFrame() {
+    const video = $("cameraVideo");
 
     const canvas = document.createElement("canvas");
 
-    const originalWidth = video.videoWidth;
-    const originalHeight = video.videoHeight;
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
 
-    const scale = Math.min(1, 1280 / originalWidth);
+    const ctx = canvas.getContext("2d");
 
-    canvas.width = Math.round(originalWidth * scale);
-    canvas.height = Math.round(originalHeight * scale);
+    ctx.save();
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
 
-    const context = canvas.getContext("2d");
+    ctx.filter = getComputedStyle(video).filter;
 
-    context.save();
-
-    // Membuat hasil foto mengikuti tampilan kamera mirror.
-    context.translate(canvas.width, 0);
-    context.scale(-1, 1);
-
-    context.filter = video.style.filter || "none";
-
-    context.drawImage(
+    ctx.drawImage(
         video,
         0,
         0,
@@ -484,396 +494,1094 @@ function capturePhoto() {
         canvas.height
     );
 
-    context.restore();
+    ctx.restore();
 
     return canvas;
 }
 
-
-function createPhotoStrip(images) {
-    const canvas = document.createElement("canvas");
-    const context = canvas.getContext("2d");
-
-    const gap = 12;
-    const columns = 2;
-    const rows = 2;
-
-    const photoWidth = images[0].width;
-    const photoHeight = images[0].height;
-
-    canvas.width = photoWidth * columns + gap * 3;
-    canvas.height = photoHeight * rows + gap * 3;
-
-    context.fillStyle = "#fff0f5";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-
-    images.forEach((image, index) => {
-        const column = index % columns;
-        const row = Math.floor(index / columns);
-
-        const x = gap + column * (photoWidth + gap);
-        const y = gap + row * (photoHeight + gap);
-
-        context.drawImage(image, x, y, photoWidth, photoHeight);
-    });
-
-    return canvas;
-}
-
-
-function saveNewPhoto(canvas) {
-    const photos = getPhotos();
-
-    const photo = {
-        id: Date.now().toString() + Math.random().toString(16).slice(2),
-        user: currentUser,
-        image: canvas.toDataURL("image/jpeg", 0.78),
-        filter: selectedFilter,
-        date: new Date().toLocaleString("id-ID")
-    };
-
-    photos.unshift(photo);
-    savePhotos(photos);
-
-    return photo;
-}
-
-
-async function takePhoto() {
-    if (currentRole !== "user") return;
-
-    if (isCapturing) return;
-
-    const video = document.getElementById("cameraVideo");
-
-    if (!cameraStream || !video.videoWidth) {
-        alert("Nyalakan kamera terlebih dahulu.");
+async function capturePhoto() {
+    if (!cameraStream) {
+        alert("Buka kamera terlebih dahulu.");
         return;
     }
 
-    isCapturing = true;
-
-    const captureButton = document.getElementById("captureBtn");
-    captureButton.disabled = true;
+    const button = $("captureBtn");
+    button.disabled = true;
 
     try {
-        if (selectedMode === "single") {
-            await runCountdown();
-
-            const photo = capturePhoto();
-            saveNewPhoto(photo);
-
-        } else {
-            const shots = [];
-
-            for (let index = 0; index < 4; index++) {
-                await runCountdown();
-
-                shots.push(capturePhoto());
-
-                if (index < 3) {
-                    await wait(500);
-                }
+        if (selectedTimer > 0) {
+            for (let i = selectedTimer; i > 0; i--) {
+                $("cameraCountdown").textContent = i;
+                $("cameraCountdown").classList.remove("hidden");
+                await wait(1000);
             }
 
-            const strip = createPhotoStrip(shots);
-            saveNewPhoto(strip);
+            $("cameraCountdown").classList.add("hidden");
         }
 
-        refreshUserGallery();
+        let finalCanvas;
 
-        alert("Foto berhasil disimpan ke galeri kamu!");
+        if (selectedMode === "strip") {
+            finalCanvas = await captureStrip();
+        } else {
+            finalCanvas = captureFrame();
+        }
+
+        currentEditorPhoto = finalCanvas;
+
+        openEditor(finalCanvas);
 
     } catch (error) {
         console.error(error);
-        alert("Terjadi kesalahan saat mengambil foto.");
+        alert("Gagal mengambil foto.");
     } finally {
-        isCapturing = false;
-        captureButton.disabled = false;
-        document.getElementById("cameraCountdown").textContent = "";
+        button.disabled = false;
     }
 }
 
+/* ==========================================
+   FOUR PHOTO STRIP
+========================================== */
 
-/* =====================================
-   CAMERA BUTTON EVENTS
-===================================== */
+async function captureStrip() {
+    const frames = [];
 
-document.getElementById("startCameraBtn").addEventListener(
-    "click",
-    startCamera
-);
+    for (let i = 0; i < 4; i++) {
+        $("cameraStatus").textContent =
+            `Mengambil foto ${i + 1} dari 4...`;
 
-document.getElementById("stopCameraBtn").addEventListener(
-    "click",
-    stopCamera
-);
+        if (selectedTimer > 0) {
+            for (let t = selectedTimer; t > 0; t--) {
+                $("cameraCountdown").textContent = t;
+                $("cameraCountdown").classList.remove("hidden");
+                await wait(1000);
+            }
 
-document.getElementById("captureBtn").addEventListener(
-    "click",
-    takePhoto
-);
+            $("cameraCountdown").classList.add("hidden");
+        }
 
+        frames.push(captureFrame());
 
-/* =====================================
-   GALLERY CARD
-===================================== */
+        if (i < 3) {
+            await wait(900);
+        }
+    }
 
-function createPhotoCard(photo, admin = false) {
+    $("cameraStatus").textContent = "Foto selesai!";
+
+    const width = 600;
+    const height = 450;
+
+    const strip = document.createElement("canvas");
+    strip.width = width;
+    strip.height = height * 4;
+
+    const ctx = strip.getContext("2d");
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, strip.width, strip.height);
+
+    frames.forEach((frame, index) => {
+        ctx.drawImage(
+            frame,
+            0,
+            0,
+            frame.width,
+            frame.height,
+            15,
+            index * height + 15,
+            width - 30,
+            height - 30
+        );
+    });
+
+    return strip;
+}
+
+/* ==========================================
+   PHOTO FRAME
+========================================== */
+
+function drawFrame(ctx, width, height) {
+    const styles = {
+        none: null,
+        pink: "#f6b7d0",
+        cherry: "#d96891",
+        flower: "#f2c4d9",
+        heart: "#e99ab9",
+        ribbon: "#d9a6c7",
+        classic: "#ffffff"
+    };
+
+    const color = styles[selectedFrame];
+
+    if (!color) return;
+
+    ctx.save();
+
+    ctx.lineWidth = 25;
+    ctx.strokeStyle = color;
+    ctx.strokeRect(12, 12, width - 24, height - 24);
+
+    if (selectedFrame === "classic") {
+        ctx.lineWidth = 35;
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeRect(0, 0, width, height);
+    }
+
+    ctx.restore();
+}
+
+/* ==========================================
+   PHOTO EDITOR
+========================================== */
+
+function openEditor(canvas) {
+    $("photoEditor").classList.remove("hidden");
+
+    editorOriginalCanvas = document.createElement("canvas");
+    editorOriginalCanvas.width = canvas.width;
+    editorOriginalCanvas.height = canvas.height;
+
+    editorOriginalCanvas.getContext("2d").drawImage(canvas, 0, 0);
+
+    $("brightnessRange").value = 100;
+    $("contrastRange").value = 100;
+
+    renderEditor();
+
+    $("photoEditor").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+function renderEditor() {
+    if (!editorOriginalCanvas) return;
+
+    const canvas = $("editorCanvas");
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = editorOriginalCanvas.width;
+    canvas.height = editorOriginalCanvas.height;
+
+    ctx.filter =
+        `brightness(${$("brightnessRange").value}%) ` +
+        `contrast(${$("contrastRange").value}%)`;
+
+    ctx.drawImage(editorOriginalCanvas, 0, 0);
+
+    ctx.filter = "none";
+
+    drawFrame(ctx, canvas.width, canvas.height);
+}
+
+function retakePhoto() {
+    $("photoEditor").classList.add("hidden");
+
+    if (!cameraStream) {
+        startCamera();
+    }
+}
+
+function saveCanvasAsBlob(canvas) {
+    return new Promise(resolve => {
+        canvas.toBlob(resolve, "image/jpeg", 0.9);
+    });
+}
+
+/* ==========================================
+   SAVE PHOTO TO SUPABASE
+========================================== */
+
+async function savePhoto() {
+    if (!currentUser) {
+        alert("Silakan login terlebih dahulu.");
+        return;
+    }
+
+    const button = $("savePhotoBtn");
+    button.disabled = true;
+    button.textContent = "Menyimpan...";
+
+    try {
+        const canvas = $("editorCanvas");
+        const blob = await saveCanvasAsBlob(canvas);
+
+        if (!blob) throw new Error("Foto gagal diproses.");
+
+        const randomId = crypto.randomUUID
+            ? crypto.randomUUID()
+            : Date.now() + "-" + Math.random().toString(16).slice(2);
+
+        const path = `${currentUser.id}/${randomId}.jpg`;
+
+        const { error: uploadError } = await db.storage
+            .from(BUCKET_NAME)
+            .upload(path, blob, {
+                contentType: "image/jpeg",
+                upsert: false
+            });
+
+        if (uploadError) throw uploadError;
+
+        const { data, error } = await db
+            .from("photos")
+            .insert({
+                user_id: currentUser.id,
+                image_url: path,
+                frame_name: selectedFrame,
+                photo_mode: selectedMode,
+                filter_name: selectedFilter,
+                caption: $("captionInput").value.trim(),
+                visibility: selectedVisibility
+            })
+            .select()
+            .single();
+
+        if (error) {
+            await db.storage.from(BUCKET_NAME).remove([path]);
+            throw error;
+        }
+
+        alert(
+            selectedVisibility === "public"
+                ? "Foto berhasil dipublikasikan!"
+                : "Foto berhasil disimpan secara pribadi!"
+        );
+
+        $("photoEditor").classList.add("hidden");
+        $("captionInput").value = "";
+
+        await refreshUserGallery();
+        await refreshHomeStats();
+
+        if (selectedVisibility === "public") {
+            await refreshPublicFeed();
+        }
+
+        showUserPage("gallery");
+
+    } catch (error) {
+        console.error(error);
+        alert("Foto gagal disimpan: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Simpan Foto";
+    }
+}
+
+/* ==========================================
+   SIGNED IMAGE URL
+========================================== */
+
+async function getPhotoURL(path) {
+    const { data, error } = await db.storage
+        .from(BUCKET_NAME)
+        .createSignedUrl(path, 3600);
+
+    if (error) {
+        console.error("Gagal membuka foto:", error);
+        return "";
+    }
+
+    return data.signedUrl;
+}
+
+/* ==========================================
+   PHOTO CARD
+========================================== */
+
+async function createPhotoCard(photo, admin = false, username = "") {
     const card = document.createElement("article");
-
-    card.style.cssText = `
-        background: white;
-        border: 1px solid #f1d4df;
-        border-radius: 14px;
-        padding: 10px;
-        overflow: hidden;
-    `;
+    card.className = "photo-card";
 
     const image = document.createElement("img");
-    image.src = photo.image;
     image.alt = "Foto DwiarCherry";
+    image.loading = "lazy";
 
-    image.style.cssText = `
-        display: block;
-        width: 100%;
-        aspect-ratio: 4 / 3;
-        object-fit: cover;
-        border-radius: 9px;
-        background: #fff0f5;
-    `;
+    const imageURL = await getPhotoURL(photo.image_url);
 
-    const details = document.createElement("div");
-    details.style.cssText = "padding: 10px 2px;";
+    if (imageURL) image.src = imageURL;
 
-    const title = document.createElement("strong");
-    title.textContent = admin ? photo.user : "My Photo";
-    title.style.cssText = "font-size: 12px;";
+    const info = document.createElement("div");
+    info.className = "photo-card-info";
 
-    const date = document.createElement("p");
-    date.textContent = photo.date || "";
-    date.style.cssText = "font-size: 10px; color: #a58a97; margin-top: 5px;";
+    const title = document.createElement("h3");
+    title.textContent = admin
+        ? username || "Pengguna"
+        : "Foto Saya";
 
-    details.appendChild(title);
-    details.appendChild(date);
+    const description = document.createElement("p");
+
+    const date = new Date(photo.created_at).toLocaleString("id-ID");
+
+    description.textContent =
+        `${date} · ${photo.visibility === "public" ? "Publik" : "Pribadi"}`;
 
     const actions = document.createElement("div");
-    actions.style.cssText = "display: flex; gap: 7px; flex-wrap: wrap;";
+    actions.className = "photo-card-actions";
 
     const download = document.createElement("button");
-    download.textContent = "Download";
-    download.className = "secondary-btn";
-    download.addEventListener("click", () => {
-        downloadPhoto(photo);
-    });
+    download.textContent = "Unduh";
+
+    download.onclick = () => {
+        const link = document.createElement("a");
+        link.href = imageURL;
+        link.download = "dwiarcherry-photo.jpg";
+        link.click();
+    };
 
     actions.appendChild(download);
 
-    if (admin || photo.user === currentUser) {
+    if (!admin || currentRole === "admin") {
         const remove = document.createElement("button");
         remove.textContent = "Hapus";
-        remove.className = "secondary-btn";
 
-        remove.addEventListener("click", () => {
-            deletePhoto(photo.id);
-        });
+        remove.onclick = () => deletePhoto(photo.id, photo.image_url);
 
         actions.appendChild(remove);
     }
 
-    card.appendChild(image);
-    card.appendChild(details);
-    card.appendChild(actions);
+    info.append(title, description, actions);
+    card.append(image, info);
 
     return card;
 }
 
-
-function downloadPhoto(photo) {
-    const link = document.createElement("a");
-
-    link.href = photo.image;
-    link.download = "DwiarCherry-" + photo.id + ".jpg";
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-}
-
-
-function deletePhoto(id) {
-    if (!confirm("Yakin ingin menghapus foto ini?")) return;
-
-    const photos = getPhotos().filter(photo => photo.id !== id);
-
-    savePhotos(photos);
-
-    refreshUserGallery();
-    refreshAdminDashboard();
-    renderAdminGallery();
-}
-
-
-/* =====================================
+/* ==========================================
    USER GALLERY
-===================================== */
+========================================== */
 
-function refreshUserGallery() {
-    if (currentRole !== "user") return;
+async function refreshUserGallery() {
+    if (!currentUser) return;
 
-    const photos = getUserPhotos();
-
-    document.getElementById("homePhotoCount").textContent = photos.length;
-    document.getElementById("galleryPhotoCount").textContent =
-        photos.length + " Photos";
-
-    const gallery = document.getElementById("userPhotoGallery");
-
+    const gallery = $("userPhotoGallery");
     gallery.innerHTML = "";
 
-    if (photos.length === 0) {
-        const empty = document.createElement("div");
+    const { data, error } = await db
+        .from("photos")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false });
 
-        empty.className = "empty-gallery";
-        empty.innerHTML = `
-            <h3>Belum ada foto</h3>
-            <p>Mulai photobooth untuk mengisi galeri kamu.</p>
-        `;
-
-        gallery.appendChild(empty);
+    if (error) {
+        gallery.textContent = "Gagal memuat galeri.";
+        console.error(error);
         return;
     }
 
-    photos.forEach(photo => {
-        gallery.appendChild(createPhotoCard(photo));
+    const photos = data || [];
+
+    $("galleryPhotoCount").textContent = photos.length;
+    $("homePhotoCount").textContent = photos.length;
+    $("profilePhotoCount").textContent = photos.length;
+
+    const filtered = photos.filter(photo => {
+        if (userGalleryFilter === "all") return true;
+        return photo.visibility === userGalleryFilter;
     });
+
+    if (!filtered.length) {
+        gallery.innerHTML = `
+            <div class="empty-state">
+                <span>♡</span>
+                <h3>Belum ada foto</h3>
+                <p>Foto kamu akan muncul di sini.</p>
+            </div>
+        `;
+        return;
+    }
+
+    for (const photo of filtered) {
+        const card = await createPhotoCard(photo);
+        gallery.appendChild(card);
+    }
 }
 
+/* ==========================================
+   DELETE PHOTO
+========================================== */
 
-/* =====================================
+async function deletePhoto(id, path) {
+    if (!confirm("Yakin ingin menghapus foto ini?")) return;
+
+    try {
+        const { error: storageError } = await db.storage
+            .from(BUCKET_NAME)
+            .remove([path]);
+
+        if (storageError) throw storageError;
+
+        const { error } = await db
+            .from("photos")
+            .delete()
+            .eq("id", id);
+
+        if (error) throw error;
+
+        alert("Foto berhasil dihapus.");
+
+        if (currentRole === "admin") {
+            await renderAdminGallery();
+            await refreshAdminDashboard();
+        } else {
+            await refreshUserGallery();
+            await refreshPublicFeed();
+            await refreshHomeStats();
+        }
+
+    } catch (error) {
+        console.error(error);
+        alert("Gagal menghapus foto: " + error.message);
+    }
+}
+
+/* ==========================================
+   PUBLIC FEED
+========================================== */
+
+async function refreshPublicFeed() {
+    const feed = $("publicPhotoFeed");
+
+    if (!feed || !currentUser) return;
+
+    feed.innerHTML = "";
+
+    const { data, error } = await db
+        .from("photos")
+        .select("*")
+        .eq("visibility", "public")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        feed.textContent = "Gagal memuat postingan.";
+        console.error(error);
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        feed.innerHTML = `
+            <div class="empty-state">
+                <span>♡</span>
+                <h3>Belum ada postingan</h3>
+                <p>Jadilah yang pertama membagikan foto!</p>
+            </div>
+        `;
+        return;
+    }
+
+    const userIds = [...new Set(data.map(photo => photo.user_id))];
+
+    const { data: profiles } = await db
+        .from("profiles")
+        .select("id, username")
+        .in("id", userIds);
+
+    const profileMap = {};
+
+    (profiles || []).forEach(profile => {
+        profileMap[profile.id] = profile.username;
+    });
+
+    for (const photo of data) {
+        const post = await createPublicPost(
+            photo,
+            profileMap[photo.user_id] || "Cherry Member"
+        );
+
+        feed.appendChild(post);
+    }
+}
+
+/* ==========================================
+   CREATE PUBLIC POST
+========================================== */
+
+async function createPublicPost(photo, username) {
+    const post = document.createElement("article");
+    post.className = "public-post";
+
+    const header = document.createElement("div");
+    header.className = "post-header";
+
+    const avatar = document.createElement("div");
+    avatar.className = "post-avatar";
+    avatar.textContent = "♡";
+
+    const userInfo = document.createElement("div");
+    userInfo.className = "post-user-info";
+
+    const name = document.createElement("strong");
+    name.textContent = username;
+
+    const date = document.createElement("span");
+    date.textContent = new Date(photo.created_at).toLocaleString("id-ID");
+
+    userInfo.append(name, date);
+    header.append(avatar, userInfo);
+
+    const image = document.createElement("img");
+    image.className = "post-image";
+    image.alt = "Foto publik";
+
+    image.src = await getPhotoURL(photo.image_url);
+
+    const caption = document.createElement("p");
+    caption.className = "post-caption";
+    caption.textContent = photo.caption || "Momen dari DwiarCherry ♡";
+
+    const actions = document.createElement("div");
+    actions.className = "post-actions";
+
+    const commentButton = document.createElement("button");
+    commentButton.innerHTML = `
+        <i data-lucide="message-circle"></i>
+        Komentar
+    `;
+
+    actions.appendChild(commentButton);
+
+    const commentSection = document.createElement("div");
+    commentSection.className = "comment-section";
+
+    const commentTitle = document.createElement("h4");
+    commentTitle.textContent = "Komentar";
+
+    const commentList = document.createElement("div");
+
+    const commentForm = document.createElement("form");
+    commentForm.className = "comment-form";
+
+    const commentInput = document.createElement("input");
+    commentInput.type = "text";
+    commentInput.placeholder = "Tulis komentar...";
+    commentInput.maxLength = 500;
+    commentInput.required = true;
+
+    const sendButton = document.createElement("button");
+    sendButton.type = "submit";
+    sendButton.textContent = "Kirim";
+
+    commentForm.append(commentInput, sendButton);
+
+    commentSection.append(
+        commentTitle,
+        commentList,
+        commentForm
+    );
+
+    commentButton.onclick = () => {
+        commentSection.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    };
+
+    commentForm.onsubmit = async event => {
+        event.preventDefault();
+
+        const content = commentInput.value.trim();
+
+        if (!content) return;
+
+        sendButton.disabled = true;
+
+        try {
+            const { error } = await db
+                .from("comments")
+                .insert({
+                    photo_id: photo.id,
+                    user_id: currentUser.id,
+                    content
+                });
+
+            if (error) throw error;
+
+            commentInput.value = "";
+
+            await renderComments(photo.id, commentList);
+
+        } catch (error) {
+            console.error(error);
+            alert("Komentar gagal dikirim: " + error.message);
+        } finally {
+            sendButton.disabled = false;
+        }
+    };
+
+    await renderComments(photo.id, commentList);
+
+    post.append(
+        header,
+        image,
+        caption,
+        actions,
+        commentSection
+    );
+
+    return post;
+}
+
+/* ==========================================
+   COMMENTS
+========================================== */
+
+async function renderComments(photoId, container) {
+    container.innerHTML = "";
+
+    const { data, error } = await db
+        .from("comments")
+        .select("*")
+        .eq("photo_id", photoId)
+        .order("created_at", { ascending: true });
+
+    if (error) {
+        console.error(error);
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "small-note";
+        empty.textContent = "Belum ada komentar.";
+        container.appendChild(empty);
+        return;
+    }
+
+    const userIds = [...new Set(data.map(comment => comment.user_id))];
+
+    const { data: profiles } = await db
+        .from("profiles")
+        .select("id, username")
+        .in("id", userIds);
+
+    const profileMap = {};
+
+    (profiles || []).forEach(profile => {
+        profileMap[profile.id] = profile.username;
+    });
+
+    for (const comment of data) {
+        const item = document.createElement("div");
+        item.className = "comment-item";
+
+        const avatar = document.createElement("div");
+        avatar.className = "comment-avatar";
+        avatar.textContent = "♡";
+
+        const content = document.createElement("div");
+        content.className = "comment-content";
+
+        const author = document.createElement("strong");
+        author.textContent =
+            profileMap[comment.user_id] || "Cherry Member";
+
+        const message = document.createElement("p");
+        message.textContent = comment.content;
+
+        content.append(author, message);
+        item.append(avatar, content);
+
+        if (
+            comment.user_id === currentUser.id ||
+            currentRole === "admin"
+        ) {
+            const remove = document.createElement("button");
+            remove.className = "admin-delete-btn";
+            remove.textContent = "Hapus";
+
+            remove.onclick = () => deleteComment(comment.id, photoId, container);
+
+            content.appendChild(remove);
+        }
+
+        container.appendChild(item);
+    }
+}
+
+async function deleteComment(id, photoId, container) {
+    if (!confirm("Hapus komentar ini?")) return;
+
+    try {
+        const { error } = await db
+            .from("comments")
+            .delete()
+            .eq("id", id);
+
+        if (error) throw error;
+
+        await renderComments(photoId, container);
+
+        if (currentRole === "admin") {
+            await renderAdminComments();
+            await refreshAdminDashboard();
+        }
+
+    } catch (error) {
+        console.error(error);
+        alert("Komentar gagal dihapus: " + error.message);
+    }
+}
+
+/* ==========================================
+   HOME STATISTICS
+========================================== */
+
+async function refreshHomeStats() {
+    if (!currentUser) return;
+
+    const { count: publicCount } = await db
+        .from("photos")
+        .select("id", { count: "exact", head: true })
+        .eq("visibility", "public");
+
+    $("homePublicCount").textContent = publicCount || 0;
+}
+
+/* ==========================================
    ADMIN DASHBOARD
-===================================== */
+========================================== */
 
-function refreshAdminDashboard() {
+async function refreshAdminDashboard() {
     if (currentRole !== "admin") return;
 
-    const users = getUsers();
-    const photos = getPhotos();
+    const [users, photos, publicPhotos, comments] = await Promise.all([
+        db.from("profiles").select("id", {
+            count: "exact",
+            head: true
+        }),
 
-    document.getElementById("totalUsers").textContent = users.length;
+        db.from("photos").select("id", {
+            count: "exact",
+            head: true
+        }),
 
-    document.getElementById("totalAdminPhotos").textContent =
-        photos.length;
+        db.from("photos").select("id", {
+            count: "exact",
+            head: true
+        }).eq("visibility", "public"),
+
+        db.from("comments").select("id", {
+            count: "exact",
+            head: true
+        })
+    ]);
+
+    $("totalUsers").textContent = users.count || 0;
+    $("totalAdminPhotos").textContent = photos.count || 0;
+    $("totalPublicPhotos").textContent = publicPhotos.count || 0;
+    $("totalComments").textContent = comments.count || 0;
 }
 
-
-/* =====================================
+/* ==========================================
    ADMIN USER LIST
-===================================== */
+========================================== */
 
-function renderAdminUsers() {
+async function renderAdminUsers() {
+    const container = $("adminUserList");
+
     if (currentRole !== "admin") return;
 
-    const users = getUsers();
-    const photos = getPhotos();
+    container.innerHTML = "Memuat pengguna...";
 
-    const container = document.getElementById("adminUserList");
+    const { data, error } = await db
+        .from("profiles")
+        .select("id, username, role");
+
+    if (error) {
+        container.textContent = "Gagal memuat pengguna.";
+        console.error(error);
+        return;
+    }
 
     container.innerHTML = "";
 
-    if (users.length === 0) {
-        container.textContent = "Belum ada pengguna yang terdaftar.";
+    if (!data || data.length === 0) {
+        container.textContent = "Belum ada pengguna.";
         return;
     }
 
-    const table = document.createElement("table");
+    for (const user of data) {
+        const row = document.createElement("div");
+        row.className = "admin-list-item";
 
-    table.style.cssText = `
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
-        text-align: left;
-    `;
+        const info = document.createElement("div");
 
-    table.innerHTML = `
-        <thead>
-            <tr style="background:#fff0f5;">
-                <th style="padding:14px;">No.</th>
-                <th style="padding:14px;">Nama Pengguna</th>
-                <th style="padding:14px;">Tanggal Bergabung</th>
-                <th style="padding:14px;">Jumlah Foto</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    `;
+        const name = document.createElement("strong");
+        name.textContent = user.username;
 
-    const tbody = table.querySelector("tbody");
+        const role = document.createElement("small");
+        role.textContent = user.role === "admin" ? "Administrator" : "User";
 
-    users.forEach((user, index) => {
-        const count = photos.filter(
-            photo => photo.user === user.name
-        ).length;
+        info.append(name, role);
+        row.appendChild(info);
 
-        const row = document.createElement("tr");
-
-        const values = [
-            index + 1,
-            user.name,
-            user.joined || "-",
-            count + " foto"
-        ];
-
-        values.forEach(value => {
-            const cell = document.createElement("td");
-
-            cell.textContent = value;
-            cell.style.cssText =
-                "padding:14px; border-bottom:1px solid #f1d4df;";
-
-            row.appendChild(cell);
-        });
-
-        tbody.appendChild(row);
-    });
-
-    container.appendChild(table);
+        container.appendChild(row);
+    }
 }
 
+/* ==========================================
+   ADMIN PHOTO GALLERY
+========================================== */
 
-/* =====================================
-   ADMIN GALLERY
-===================================== */
+async function renderAdminGallery() {
+    const container = $("adminPhotoGallery");
 
-function renderAdminGallery() {
     if (currentRole !== "admin") return;
 
-    const photos = getPhotos();
+    container.innerHTML = "Memuat foto...";
 
-    const gallery = document.getElementById("adminPhotoGallery");
+    const { data, error } = await db
+        .from("photos")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-    gallery.innerHTML = "";
-
-    if (photos.length === 0) {
-        const empty = document.createElement("div");
-
-        empty.className = "empty-gallery";
-        empty.innerHTML = `
-            <h3>Belum ada foto</h3>
-            <p>Foto dari pengguna akan muncul di sini.</p>
-        `;
-
-        gallery.appendChild(empty);
+    if (error) {
+        container.textContent = "Gagal memuat foto.";
+        console.error(error);
         return;
     }
 
-    photos.forEach(photo => {
-        gallery.appendChild(createPhotoCard(photo, true));
+    const photos = (data || []).filter(photo => {
+        if (adminGalleryFilter === "all") return true;
+        return photo.visibility === adminGalleryFilter;
     });
+
+    container.innerHTML = "";
+
+    if (!photos.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <span>♡</span>
+                <h3>Belum ada foto</h3>
+            </div>
+        `;
+        return;
+    }
+
+    const userIds = [...new Set(photos.map(photo => photo.user_id))];
+
+    const { data: profiles } = await db
+        .from("profiles")
+        .select("id, username")
+        .in("id", userIds);
+
+    const profileMap = {};
+
+    (profiles || []).forEach(profile => {
+        profileMap[profile.id] = profile.username;
+    });
+
+    for (const photo of photos) {
+        const card = await createPhotoCard(
+            photo,
+            true,
+            profileMap[photo.user_id]
+        );
+
+        container.appendChild(card);
+    }
 }
 
+/* ==========================================
+   ADMIN COMMENTS
+========================================== */
 
-/* =====================================
-   INITIAL STATE
-===================================== */
+async function renderAdminComments() {
+    const container = $("adminCommentList");
 
-showLogin("user");
+    if (currentRole !== "admin") return;
+
+    container.innerHTML = "Memuat komentar...";
+
+    const { data, error } = await db
+        .from("comments")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        container.textContent = "Gagal memuat komentar.";
+        console.error(error);
+        return;
+    }
+
+    container.innerHTML = "";
+
+    if (!data || data.length === 0) {
+        container.textContent = "Belum ada komentar.";
+        return;
+    }
+
+    const userIds = [...new Set(data.map(comment => comment.user_id))];
+
+    const { data: profiles } = await db
+        .from("profiles")
+        .select("id, username")
+        .in("id", userIds);
+
+    const profileMap = {};
+
+    (profiles || []).forEach(profile => {
+        profileMap[profile.id] = profile.username;
+    });
+
+    for (const comment of data) {
+        const row = document.createElement("div");
+        row.className = "admin-list-item";
+
+        const info = document.createElement("div");
+
+        const author = document.createElement("strong");
+        author.textContent =
+            profileMap[comment.user_id] || "Cherry Member";
+
+        const message = document.createElement("small");
+        message.textContent = comment.content;
+
+        info.append(author, message);
+
+        const remove = document.createElement("button");
+        remove.className = "admin-delete-btn";
+        remove.textContent = "Hapus";
+
+        remove.onclick = async () => {
+            if (!confirm("Hapus komentar ini?")) return;
+
+            const { error } = await db
+                .from("comments")
+                .delete()
+                .eq("id", comment.id);
+
+            if (error) {
+                alert(error.message);
+                return;
+            }
+
+            await renderAdminComments();
+            await refreshAdminDashboard();
+        };
+
+        row.append(info, remove);
+        container.appendChild(row);
+    }
+}
+
+/* ==========================================
+   EVENT LISTENERS
+========================================== */
+
+function attachEvents() {
+
+    $("userLoginForm").addEventListener("submit", loginUser);
+    $("adminLoginForm").addEventListener("submit", loginAdmin);
+
+    $("startCameraBtn").addEventListener("click", startCamera);
+    $("stopCameraBtn").addEventListener("click", stopCamera);
+    $("captureBtn").addEventListener("click", capturePhoto);
+
+    $("savePhotoBtn").addEventListener("click", savePhoto);
+    $("retakeBtn").addEventListener("click", retakePhoto);
+
+    $("beautyRange").addEventListener("input", applyCameraFilter);
+
+    $("brightnessRange").addEventListener("input", renderEditor);
+    $("contrastRange").addEventListener("input", renderEditor);
+
+    // Mode foto
+    document.querySelectorAll("[data-mode]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedMode = button.dataset.mode;
+
+            document.querySelectorAll("[data-mode]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+        });
+    });
+
+    // Timer
+    document.querySelectorAll("[data-timer]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedTimer = Number(button.dataset.timer);
+
+            document.querySelectorAll("[data-timer]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+        });
+    });
+
+    // Filter
+    document.querySelectorAll("[data-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedFilter = button.dataset.filter;
+
+            document.querySelectorAll("[data-filter]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+
+            applyCameraFilter();
+        });
+    });
+
+    // Frame
+    $("frameSelect").addEventListener("change", event => {
+        selectedFrame = event.target.value;
+
+        if (editorOriginalCanvas) renderEditor();
+    });
+
+    // Visibility
+    document.querySelectorAll("[data-visibility]").forEach(button => {
+        button.addEventListener("click", () => {
+            selectedVisibility = button.dataset.visibility;
+
+            document.querySelectorAll("[data-visibility]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+        });
+    });
+
+    // Filter galeri user
+    document.querySelectorAll("[data-gallery]").forEach(button => {
+        button.addEventListener("click", () => {
+            userGalleryFilter = button.dataset.gallery;
+
+            document.querySelectorAll("[data-gallery]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+
+            refreshUserGallery();
+        });
+    });
+
+    // Filter galeri Admin
+    document.querySelectorAll("[data-admin-filter]").forEach(button => {
+        button.addEventListener("click", () => {
+            adminGalleryFilter = button.dataset.adminFilter;
+
+            document.querySelectorAll("[data-admin-filter]").forEach(item => {
+                item.classList.remove("active");
+            });
+
+            button.classList.add("active");
+
+            renderAdminGallery();
+        });
+    });
+
+}
+
+/* ==========================================
+   START APPLICATION
+========================================== */
+
+document.addEventListener("DOMContentLoaded", initializeApp);

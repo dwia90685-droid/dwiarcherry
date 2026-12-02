@@ -1,0 +1,286 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#ffe5ed">
+
+    <title>DwiarCherry Photobooth</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="app">
+
+        <!-- HALAMAN AWAL -->
+        <section id="landing-page" class="page active">
+            <div class="landing-card">
+
+                <div class="brand">DwiarCherry<span>♥</span></div>
+                <p class="subtitle">your little photo corner</p>
+
+                <div class="cherry-decoration">🍒</div>
+
+                <h1>Capture Your Moments</h1>
+
+                <p class="description">
+                    Make every little moment a lovely memory.
+                </p>
+
+                <button onclick="showPage('user-login')">
+                    Login as User
+                </button>
+
+                <button class="admin-button"
+                    onclick="showPage('admin-login')">
+                    Login as Admin
+                </button>
+
+            </div>
+        </section>
+
+
+        <!-- LOGIN USER -->
+        <section id="user-login" class="page">
+            <div class="login-card">
+
+                <div class="brand">DwiarCherry♥</div>
+
+                <h2>Welcome!</h2>
+
+                <p>Masukkan nama kamu untuk masuk.</p>
+
+                <input
+                    type="text"
+                    id="user-name"
+                    placeholder="Nama kamu..."
+                    autocomplete="name"
+                >
+
+                <button onclick="loginUser()">
+                    Continue ♡
+                </button>
+
+                <button class="back-button"
+                    onclick="showPage('landing-page')">
+                    Kembali
+                </button>
+
+            </div>
+        </section>
+
+
+        <!-- DASHBOARD USER -->
+        <section id="user-dashboard" class="page">
+
+            <header class="topbar">
+
+                <div class="brand">DwiarCherry♥</div>
+
+                <button class="logout-button"
+                    onclick="logout()">
+                    Logout
+                </button>
+
+            </header>
+
+            <main class="dashboard-content">
+
+                <!-- WELCOME -->
+                <div class="welcome-card">
+
+                    <p>Welcome back,</p>
+
+                    <h1 id="welcome-name">User!</h1>
+
+                    <p>
+                        Let's make some lovely memories today.
+                    </p>
+
+                    <button onclick="showUserTab('booth')">
+                        Open Photobooth →
+                    </button>
+
+                </div>
+
+
+                <!-- MENU UTAMA -->
+                <h2>Your Little Space</h2>
+
+                <div class="feature-grid">
+
+                    <button onclick="showUserTab('booth')">
+                        Photobooth
+                    </button>
+
+                    <button onclick="showUserTab('gallery')">
+                        My Gallery
+                    </button>
+
+                    <button onclick="showUserTab('shared')">
+                        Shared Gallery
+                    </button>
+
+                    <button onclick="showUserTab('profile')">
+                        My Profile
+                    </button>
+
+                </div>
+
+
+                <!-- KONTEN HALAMAN -->
+                <div id="user-content"></div>
+
+            </main>
+
+
+            <!-- NAVIGASI BAWAH -->
+            <nav class="bottom-nav">
+
+                <button onclick="showUserTab('home')">
+                    Home
+                </button>
+
+                <button onclick="showUserTab('booth')">
+                    Booth
+                </button>
+
+                <button onclick="showUserTab('gallery')">
+                    Gallery
+                </button>
+
+                <button onclick="showUserTab('shared')">
+                    Shared
+                </button>
+
+                <button onclick="showUserTab('profile')">
+                    Profile
+                </button>
+
+            </nav>
+
+        </section>
+
+
+        <!-- LOGIN ADMIN -->
+        <section id="admin-login" class="page">
+
+            <div class="login-card">
+
+                <div class="brand">Cherry Admin</div>
+
+                <h2>Admin Login</h2>
+
+                <p>Masuk ke dashboard pengelola.</p>
+
+                <input
+                    type="text"
+                    id="admin-username"
+                    placeholder="Username"
+                    autocomplete="username"
+                >
+
+                <input
+                    type="password"
+                    id="admin-password"
+                    placeholder="Password"
+                    autocomplete="current-password"
+                >
+
+                <p id="admin-error" class="error-message"></p>
+
+                <button onclick="loginAdmin()">
+                    Login Admin
+                </button>
+
+                <button class="back-button"
+                    onclick="showPage('landing-page')">
+                    Kembali
+                </button>
+
+            </div>
+
+        </section>
+
+
+        <!-- DASHBOARD ADMIN -->
+        <section id="admin-dashboard" class="page">
+
+            <header class="topbar">
+
+                <div class="brand">Cherry Admin♥</div>
+
+                <button class="logout-button"
+                    onclick="logout()">
+                    Logout
+                </button>
+
+            </header>
+
+
+            <main class="dashboard-content">
+
+                <h1>Admin Dashboard</h1>
+
+                <p>Welcome to DwiarCherry Management.</p>
+
+
+                <!-- STATISTIK -->
+                <div class="feature-grid">
+
+                    <div class="stat-card">
+                        <h2 id="total-users">0</h2>
+                        <p>Total Users</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2 id="total-sessions">0</h2>
+                        <p>Total Sessions</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2 id="total-photos">0</h2>
+                        <p>Total Photos</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2 id="total-shared">0</h2>
+                        <p>Shared Photos</p>
+                    </div>
+
+                </div>
+
+
+                <!-- MENU ADMIN -->
+                <h2>Management</h2>
+
+                <div class="feature-grid">
+
+                    <button onclick="showAdminTab('users')">
+                        Users
+                    </button>
+
+                    <button onclick="showAdminTab('activity')">
+                        Activity
+                    </button>
+
+                    <button onclick="showAdminTab('gallery')">
+                        Shared Gallery
+                    </button>
+
+                </div>
+
+                <div id="admin-content"></div>
+
+            </main>
+
+        </section>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

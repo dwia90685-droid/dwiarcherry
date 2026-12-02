@@ -1,413 +1,133 @@
 
-/* =====================================
-   DWIARCHERRY PHOTOBOOTH
-   Main JavaScript
-===================================== */
-
-
-/* =====================================
-   DATA PENGGUNA
-===================================== */
-
-let currentUser = "";
-
-let currentUserTab = "home";
-let currentAdminTab = "overview";
-
-let userSessions = 0;
-
-
-/* =====================================
-   NAVIGASI HALAMAN
-===================================== */
-
-function showPage(pageId) {
-
-    const pages = document.querySelectorAll(".page");
-
-    pages.forEach(page => {
-        page.classList.remove("active");
+// PINDAH HALAMAN
+function showPage(page) {
+    document.querySelectorAll('main, .login-page, .dashboard').forEach(el => {
+        el.classList.add('hidden');
     });
 
-    const selectedPage = document.getElementById(pageId);
-
-    if (selectedPage) {
-        selectedPage.classList.add("active");
+    if (page === 'home') {
+        document.querySelector('main').classList.remove('hidden');
+    } else {
+        document.getElementById(page).classList.remove('hidden');
     }
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
 }
 
-
-/* =====================================
-   LOGIN USER
-===================================== */
-
+// LOGIN USER
 function loginUser() {
+    const name = document.getElementById('userName').value.trim();
 
-    const nameInput = document.getElementById("user-name");
-
-    const name = nameInput.value.trim();
-
-    if (name === "") {
-        alert("Masukkan nama kamu terlebih dahulu!");
-        nameInput.focus();
+    if (!name) {
+        alert('Masukkan nama kamu terlebih dahulu!');
         return;
     }
 
-    currentUser = name;
+    localStorage.setItem('cherryUser', name);
+    document.getElementById('displayName').textContent = name;
 
-    userSessions++;
-
-    document.getElementById("welcome-name").textContent =
-        currentUser + " ♡";
-
-    showPage("user-dashboard");
-
-    showUserTab("home");
+    showPage('userDashboard');
+    showTab('home');
 }
 
+// LOGIN ADMIN DEMO
+function loginAdmin() {
+    const username = document.getElementById('adminName').value.trim();
+    const password = document.getElementById('adminPassword').value;
 
-/* =====================================
-   NAVIGASI USER
-===================================== */
+    if (username === 'admin' && password === 'cherry123') {
+        showPage('adminDashboard');
+    } else {
+        alert('Username atau password salah!');
+    }
+}
 
-function showUserTab(tab) {
-
-    currentUserTab = tab;
-
-    const content = document.getElementById("user-content");
-
-    if (!content) return;
+// MENU DASHBOARD USER
+function showTab(tab) {
+    const content = document.getElementById('tabContent');
 
     const pages = {
-
         home: `
-            <h2>Welcome to your little space ♡</h2>
-            <p>
-                Selamat datang di DwiarCherry Photobooth.
-                Pilih fitur favoritmu dan buat kenangan baru!
-            </p>
+            <h2>Welcome to your little space!</h2>
+            <p>Pilih menu di atas untuk mulai membuat kenangan.</p>
+            <button class="main-btn" onclick="showTab('booth')">Open Photobooth →</button>
         `,
-
         booth: `
-            <h2>Photobooth Studio</h2>
-
-            <p>
-                Pilih mode foto yang kamu inginkan.
-            </p>
-
-            <div class="booth-preview">
-                <div class="camera-placeholder">
-                    📸
-                    <p>Camera Preview</p>
-                </div>
-            </div>
-
+            <h2>📸 My Photobooth</h2>
+            <p>Pilih jenis foto yang ingin kamu buat.</p>
             <div class="booth-options">
-                <button onclick="selectPhotoMode('single')">
-                    Single Photo
-                </button>
-
-                <button onclick="selectPhotoMode('strip')">
-                    4-Frame Strip
-                </button>
+                <button class="main-btn" onclick="chooseBooth('single')">Single Photo</button>
+                <button class="main-btn" onclick="chooseBooth('strip')">4 Photo Strip</button>
             </div>
-
-            <div id="photo-mode-result"></div>
-
-            <p>
-                Kamera dan editor foto akan diaktifkan
-                pada tahap pengembangan berikutnya.
-            </p>
+            <div id="boothPreview" class="booth-preview">
+                <p>Studio foto kecilmu siap digunakan ♡</p>
+            </div>
         `,
-
         gallery: `
-            <h2>My Gallery ♡</h2>
-
-            <p>
-                Semua foto pribadi yang kamu simpan
-                nantinya akan muncul di sini.
-            </p>
-
-            <div class="empty-gallery">
-                <h1>♡</h1>
-                <p>Belum ada foto tersimpan.</p>
+            <h2>🖼️ My Gallery</h2>
+            <p>Foto-foto yang kamu simpan akan muncul di sini.</p>
+            <div id="myPhotos" class="empty-gallery">
+                Belum ada foto tersimpan ♡
             </div>
         `,
-
         shared: `
-            <h2>Shared Gallery</h2>
-
-            <p>
-                Lihat foto-foto yang dibagikan
-                oleh pengguna DwiarCherry lainnya.
-            </p>
-
-            <div class="empty-gallery">
-                <h1>🍒</h1>
-                <p>Belum ada foto yang dibagikan.</p>
-            </div>
+            <h2>💌 Shared Gallery</h2>
+            <p>Galeri foto yang dibagikan oleh pengguna.</p>
+            <div class="empty-gallery">Belum ada foto yang dibagikan.</div>
         `,
-
         profile: `
-            <h2>My Profile</h2>
-
+            <h2>🎀 My Profile</h2>
             <div class="profile-info">
-                <h1>♡</h1>
-
-                <h3>${escapeHTML(currentUser)}</h3>
-
-                <p>Member of DwiarCherry Photobooth</p>
-
-                <p>Account type: User</p>
+                <p>Nama pengguna:</p>
+                <h3>${escapeHTML(localStorage.getItem('cherryUser') || 'User')}</h3>
             </div>
-
-            <button onclick="logout()">
-                Logout
-            </button>
         `
-
     };
 
     content.innerHTML = pages[tab] || pages.home;
-
-    const dashboard = document.querySelector(
-        "#user-dashboard .dashboard-content"
-    );
-
-    if (dashboard) {
-        dashboard.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-        });
-    }
 }
 
+// PILIH MODE FOTO
+function chooseBooth(mode) {
+    const preview = document.getElementById('boothPreview');
 
-/* =====================================
-   PILIH MODE FOTO
-===================================== */
-
-function selectPhotoMode(mode) {
-
-    const result = document.getElementById(
-        "photo-mode-result"
-    );
-
-    if (!result) return;
-
-    if (mode === "single") {
-
-        result.innerHTML = `
-            <h3>Single Photo ♡</h3>
-            <p>Mode foto tunggal sudah dipilih.</p>
-            <button onclick="openPhotoEditor()">
-                Continue
-            </button>
+    if (mode === 'single') {
+        preview.innerHTML = `
+            <h3>Single Photo</h3>
+            <div class="camera-placeholder">📷</div>
+            <p>Mode satu foto dipilih.</p>
         `;
-
     } else {
-
-        result.innerHTML = `
-            <h3>4-Frame Strip ♡</h3>
-            <p>Mode empat foto sudah dipilih.</p>
-            <button onclick="openPhotoEditor()">
-                Continue
-            </button>
+        preview.innerHTML = `
+            <h3>4 Photo Strip</h3>
+            <div class="strip-placeholder">
+                <div>01</div>
+                <div>02</div>
+                <div>03</div>
+                <div>04</div>
+            </div>
+            <p>Mode empat foto dipilih.</p>
         `;
-
     }
 }
 
-
-/* =====================================
-   EDITOR FOTO SEMENTARA
-===================================== */
-
-function openPhotoEditor() {
-
-    const content = document.getElementById("user-content");
-
-    content.innerHTML = `
-        <h2>Photo Editor ♡</h2>
-
-        <div class="empty-gallery">
-            <h1>📷</h1>
-            <p>Area editor foto.</p>
-        </div>
-
-        <h3>Editor Tools</h3>
-
-        <p>
-            Background · Stickers · Text · Frames
-            · Rotate · Resize
-        </p>
-
-        <button onclick="showUserTab('booth')">
-            Back to Photobooth
-        </button>
-
-        <button onclick="showUserTab('gallery')">
-            Go to My Gallery
-        </button>
-    `;
-
-}
-
-
-/* =====================================
-   DASHBOARD ADMIN
-===================================== */
-
-function loginAdmin() {
-
-    const username = document.getElementById(
-        "admin-username"
-    ).value.trim();
-
-    const password = document.getElementById(
-        "admin-password"
-    ).value;
-
-    const error = document.getElementById(
-        "admin-error"
-    );
-
-    /*
-       LOGIN INI HANYA DEMO.
-       JANGAN GUNAKAN UNTUK KEAMANAN WEBSITE ASLI.
-    */
-
-    if (
-        username === "admin" &&
-        password === "cherry123"
-    ) {
-
-        error.textContent = "";
-
-        showPage("admin-dashboard");
-
-        showAdminTab("overview");
-
-    } else {
-
-        error.textContent =
-            "Username atau password salah!";
-
-    }
-
-}
-
-
-/* =====================================
-   NAVIGASI ADMIN
-===================================== */
-
-function showAdminTab(tab) {
-
-    currentAdminTab = tab;
-
-    const content = document.getElementById(
-        "admin-content"
-    );
-
-    if (!content) return;
-
-    const pages = {
-
-        overview: `
-            <h2>Overview</h2>
-            <p>
-                Selamat datang di halaman pengelolaan
-                DwiarCherry Photobooth.
-            </p>
-        `,
-
-        users: `
-            <h2>User Management</h2>
-            <p>
-                Data pengguna akan ditampilkan di sini
-                setelah database Supabase terhubung.
-            </p>
-        `,
-
-        activity: `
-            <h2>User Activity</h2>
-            <p>
-                Riwayat login dan aktivitas pengguna
-                akan ditampilkan di sini.
-            </p>
-        `,
-
-        gallery: `
-            <h2>Shared Gallery Management</h2>
-            <p>
-                Foto yang dibagikan secara sukarela
-                oleh pengguna akan ditampilkan di sini.
-            </p>
-        `
-
-    };
-
-    content.innerHTML = pages[tab] || pages.overview;
-
-}
-
-
-/* =====================================
-   LOGOUT
-===================================== */
-
+// LOGOUT
 function logout() {
-
-    currentUser = "";
-
-    document.getElementById("user-name").value = "";
-
-    document.getElementById("admin-username").value = "";
-
-    document.getElementById("admin-password").value = "";
-
-    document.getElementById("admin-error").textContent = "";
-
-    showPage("landing-page");
-
+    showPage('home');
 }
 
-
-/* =====================================
-   KEAMANAN TEKS PENGGUNA
-===================================== */
-
+// MENCEGAH TEKS HTML DARI NAMA USER
 function escapeHTML(text) {
-
     return String(text).replace(/[&<>"']/g, function(char) {
-
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return entities[char];
-
+        return {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[char];
     });
-
 }
 
-
-/* =====================================
-   SAAT WEBSITE DIBUKA
-===================================== */
-
-document.addEventListener("DOMContentLoaded", function() {
-
-    showPage("landing-page");
-
+// SAAT WEBSITE DIBUKA
+document.addEventListener('DOMContentLoaded', function() {
+    showPage('home');
 });

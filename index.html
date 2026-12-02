@@ -4,129 +4,397 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DwiarCherry Photobooth</title>
+    <title>DwiarCherry - Virtual Photobooth</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="navbar">
-    <div class="logo">🍒 DwiarCherry</div>
-    <button class="login-btn" onclick="showPage('userLogin')">Login</button>
-</header>
+    <!-- LOGIN -->
+    <section id="loginPage" class="login-page">
+        <div class="login-container">
 
-<main>
-    <section class="hero">
-        <div class="hero-text">
-            <span class="tag">♡ YOUR LITTLE PHOTO SPACE ♡</span>
-            <h1>Capture Your<br><span>Sweet Moments!</span></h1>
-            <p>Abadikan momen seru dengan berbagai filter lucu dan bingkai menggemaskan.</p>
-            <button class="main-btn" onclick="showPage('userLogin')">
-                Mulai Photobooth →
-            </button>
-            <p class="small-text">A little corner for your lovely memories ♡</p>
-        </div>
-
-        <div class="photo-card">
-            <div class="photo-top">✿ MY PHOTO MOMENT ✿</div>
-            <div class="photo-frame">
-                <div class="photo-placeholder">🍒</div>
-                <div class="photo-placeholder">♡</div>
+            <div class="login-decoration">
+                <span class="decoration-label">YOUR LITTLE PHOTO STUDIO</span>
+                <h1>DwiarCherry</h1>
+                <p>Capture your beautiful little moments.</p>
+                <div class="decoration-photo">
+                    <div class="photo-placeholder">
+                        <span>♡</span>
+                        <p>MAKE YOUR MOMENTS SPECIAL</p>
+                    </div>
+                </div>
+                <div class="decoration-bottom">
+                    <span>CHERRY PHOTO CLUB</span>
+                    <span>EST. 2026</span>
+                </div>
             </div>
-            <div class="photo-bottom">sweet memories!</div>
+
+            <div class="login-form-area">
+                <div class="login-heading">
+                    <span class="small-label">WELCOME TO</span>
+                    <h2>DwiarCherry Studio</h2>
+                    <p>Silakan masuk untuk melanjutkan.</p>
+                </div>
+
+                <div class="login-tabs">
+                    <button class="login-tab active" id="userTab"
+                        onclick="showLogin('user')">User</button>
+                    <button class="login-tab" id="adminTab"
+                        onclick="showLogin('admin')">Admin</button>
+                </div>
+
+                <form id="userLoginForm">
+                    <label>Nama pengguna</label>
+                    <input type="text" id="userName"
+                        placeholder="Masukkan nama kamu" required>
+
+                    <button type="submit" class="primary-btn">
+                        Masuk sebagai User
+                    </button>
+                </form>
+
+                <form id="adminLoginForm" class="hidden">
+                    <label>Username Admin</label>
+                    <input type="text" id="adminUsername"
+                        placeholder="Masukkan username" required>
+
+                    <label>Password</label>
+                    <input type="password" id="adminPassword"
+                        placeholder="Masukkan password" required>
+
+                    <button type="submit" class="primary-btn">
+                        Masuk sebagai Admin
+                    </button>
+                </form>
+
+                <p class="login-note">
+                    DwiarCherry © 2026 · Virtual Photobooth
+                </p>
+            </div>
+
         </div>
     </section>
 
-    <section class="features">
-        <h2>Make Your Moment Special ♡</h2>
-        <div class="feature-list">
-            <div class="feature">
-                <span>📸</span>
-                <h3>Photobooth</h3>
-                <p>Ambil foto sendiri atau buat photo strip.</p>
+
+    <!-- USER APPLICATION -->
+    <section id="userApp" class="application hidden">
+
+        <header class="top-header">
+            <div class="brand">
+                <h1>DwiarCherry<span>.</span></h1>
+                <small>VIRTUAL PHOTO STUDIO</small>
             </div>
-            <div class="feature">
-                <span>🎀</span>
-                <h3>20+ Filters</h3>
-                <p>Pilih berbagai filter untuk fotomu.</p>
+
+            <nav class="main-nav">
+                <button class="nav-button active"
+                    onclick="showUserPage('userHome',this)">Beranda</button>
+                <button class="nav-button"
+                    onclick="showUserPage('photoboothPage',this)">Photobooth</button>
+                <button class="nav-button"
+                    onclick="showUserPage('myGalleryPage',this)">Galeri Saya</button>
+            </nav>
+
+            <div class="header-user">
+                <span id="userHeaderName">User</span>
+                <button class="logout-btn" onclick="logout()">Keluar</button>
             </div>
-            <div class="feature">
-                <span>🖼️</span>
-                <h3>My Gallery</h3>
-                <p>Simpan dan lihat kembali kenanganmu.</p>
+        </header>
+
+
+        <!-- USER HOME -->
+        <main id="userHome" class="user-page">
+
+            <div class="hero-banner">
+                <div class="hero-text">
+                    <span class="small-label">YOUR PERSONAL PHOTO SPACE</span>
+                    <h2>Make today a memory.</h2>
+                    <p>
+                        Abadikan momen favoritmu dengan berbagai filter
+                        dan gaya photobooth.
+                    </p>
+                    <button class="primary-btn"
+                        onclick="showUserPage('photoboothPage')">
+                        Mulai Foto →
+                    </button>
+                </div>
+
+                <div class="hero-art">
+                    <div class="hero-frame">
+                        <span>YOUR</span>
+                        <strong>PHOTO<br>STUDIO</strong>
+                        <small>MEMORIES COLLECTION</small>
+                    </div>
+                </div>
             </div>
-        </div>
+
+            <div class="welcome-row">
+                <div>
+                    <span class="small-label">PERSONAL SPACE</span>
+                    <h2>Halo, <span id="welcomeName">User</span>!</h2>
+                    <p>Selamat datang kembali di studio fotomu.</p>
+                </div>
+                <div class="photo-count">
+                    <strong id="homePhotoCount">0</strong>
+                    <span>Total Foto</span>
+                </div>
+            </div>
+
+            <div class="home-cards">
+                <article class="feature-card">
+                    <div class="feature-icon">01</div>
+                    <h3>Photobooth</h3>
+                    <p>Ambil foto dengan berbagai pilihan filter kamera.</p>
+                    <button class="text-btn"
+                        onclick="showUserPage('photoboothPage')">
+                        Buka Photobooth →
+                    </button>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-icon">02</div>
+                    <h3>My Gallery</h3>
+                    <p>Lihat dan simpan semua hasil foto pribadimu.</p>
+                    <button class="text-btn"
+                        onclick="showUserPage('myGalleryPage')">
+                        Buka Galeri →
+                    </button>
+                </article>
+            </div>
+
+        </main>
+
+
+        <!-- PHOTOBOOTH -->
+        <main id="photoboothPage" class="user-page hidden">
+
+            <div class="page-heading">
+                <div>
+                    <span class="small-label">PHOTO EXPERIENCE</span>
+                    <h2>My Photobooth</h2>
+                    <p>Ambil foto dan pilih filter favoritmu.</p>
+                </div>
+            </div>
+
+            <div class="photobooth-layout">
+
+                <div class="camera-panel">
+                    <div class="camera-top">
+                        <span>LIVE CAMERA</span>
+                        <span id="cameraStatus">CAMERA OFF</span>
+                    </div>
+
+                    <div class="camera-frame">
+                        <video id="cameraVideo" autoplay playsinline muted></video>
+                        <div id="cameraPlaceholder" class="camera-placeholder">
+                            <div class="camera-symbol">PHOTO</div>
+                            <h3>Your camera goes here</h3>
+                            <p>Tekan Start Camera untuk memulai.</p>
+                        </div>
+                        <div id="cameraCountdown" class="camera-countdown"></div>
+                    </div>
+
+                    <div class="camera-buttons">
+                        <button class="secondary-btn" id="startCameraBtn">
+                            Start Camera
+                        </button>
+                        <button class="capture-btn" id="captureBtn">
+                            ●
+                        </button>
+                        <button class="secondary-btn" id="stopCameraBtn">
+                            Stop Camera
+                        </button>
+                    </div>
+                </div>
+
+
+                <aside class="camera-settings">
+
+                    <div class="setting-card">
+                        <h3>Photo Mode</h3>
+                        <div class="option-row">
+                            <button class="option-btn selected"
+                                data-mode="single">Single Photo</button>
+                            <button class="option-btn"
+                                data-mode="strip">4 Photo Strip</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-card">
+                        <h3>Timer</h3>
+                        <div class="option-row">
+                            <button class="option-btn" data-timer="0">0s</button>
+                            <button class="option-btn" data-timer="3">3s</button>
+                            <button class="option-btn selected"
+                                data-timer="5">5s</button>
+                            <button class="option-btn" data-timer="10">10s</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-card">
+                        <h3>Camera Filters</h3>
+                        <div class="filter-grid">
+                            <button class="filter-btn selected"
+                                data-filter="none">Original</button>
+                            <button class="filter-btn"
+                                data-filter="soft">Soft Glow</button>
+                            <button class="filter-btn"
+                                data-filter="vintage">Vintage</button>
+                            <button class="filter-btn"
+                                data-filter="rosy">Rosy</button>
+                            <button class="filter-btn"
+                                data-filter="dreamy">Dreamy</button>
+                            <button class="filter-btn"
+                                data-filter="y2k">Y2K Flash</button>
+                            <button class="filter-btn"
+                                data-filter="mono">Classic B&W</button>
+                            <button class="filter-btn"
+                                data-filter="warm">Warm Film</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-card">
+                        <h3>Beauty Effect</h3>
+                        <label for="beautyRange">Softness</label>
+                        <input type="range" id="beautyRange"
+                            min="0" max="100" value="0">
+                        <span id="beautyValue">0%</span>
+                    </div>
+
+                </aside>
+            </div>
+
+        </main>
+
+
+        <!-- USER GALLERY -->
+        <main id="myGalleryPage" class="user-page hidden">
+
+            <div class="page-heading">
+                <div>
+                    <span class="small-label">YOUR MEMORIES</span>
+                    <h2>My Gallery</h2>
+                    <p>Semua foto pribadimu tersimpan di sini.</p>
+                </div>
+                <button class="primary-btn"
+                    onclick="showUserPage('photoboothPage')">
+                    + Ambil Foto
+                </button>
+            </div>
+
+            <div class="gallery-toolbar">
+                <span id="galleryPhotoCount">0 Photos</span>
+                <span>PERSONAL COLLECTION</span>
+            </div>
+
+            <div id="userPhotoGallery" class="photo-gallery">
+                <div class="empty-gallery">
+                    <h3>Belum ada foto</h3>
+                    <p>Foto yang kamu ambil akan muncul di sini.</p>
+                </div>
+            </div>
+
+        </main>
+
     </section>
 
-    <footer>Made with ♡ — DwiarCherry Photobooth</footer>
-</main>
 
-<section id="userLogin" class="login-page hidden">
-    <div class="login-card">
-        <button class="back-btn" onclick="showPage('home')">← Kembali</button>
-        <div class="cherry-icon">🍒</div>
-        <h2>Let's Get Started!</h2>
-        <p>Masukkan nama untuk masuk ke photobooth.</p>
-        <input id="userName" type="text" placeholder="Nama kamu...">
-        <button class="main-btn full" onclick="loginUser()">Masuk ♡</button>
-        <p class="admin-link" onclick="showPage('adminLogin')">Login sebagai Admin</p>
-    </div>
-</section>
+    <!-- ADMIN APPLICATION -->
+    <section id="adminApp" class="application hidden">
 
-<section id="userDashboard" class="dashboard hidden">
-    <header class="dash-header">
-        <div class="logo">🍒 DwiarCherry</div>
-        <button class="logout-btn" onclick="logout()">Keluar</button>
-    </header>
+        <header class="top-header">
+            <div class="brand">
+                <h1>DwiarCherry<span>.</span></h1>
+                <small>ADMINISTRATION PANEL</small>
+            </div>
 
-    <div class="welcome">
-        <span>HELLO, SWEETIE!</span>
-        <h1>Hi, <b id="displayName">User</b> ♡</h1>
-        <p>Siap membuat kenangan hari ini?</p>
-    </div>
+            <nav class="main-nav">
+                <button class="nav-button active"
+                    onclick="showAdminPage('adminHome',this)">Dashboard</button>
+                <button class="nav-button"
+                    onclick="showAdminPage('adminUsersPage',this)">Data User</button>
+                <button class="nav-button"
+                    onclick="showAdminPage('adminGalleryPage',this)">Semua Foto</button>
+            </nav>
 
-    <div class="dash-grid">
-        <button onclick="showTab('booth')">📸<br>Photobooth</button>
-        <button onclick="showTab('gallery')">🖼️<br>My Gallery</button>
-        <button onclick="showTab('shared')">💌<br>Shared Gallery</button>
-        <button onclick="showTab('profile')">🎀<br>Profile</button>
-    </div>
+            <div class="header-user">
+                <span>Administrator</span>
+                <button class="logout-btn" onclick="logout()">Keluar</button>
+            </div>
+        </header>
 
-    <div id="tabContent" class="tab-content">
-        <h2>Welcome to your little space!</h2>
-        <p>Pilih Photobooth untuk mulai mengambil foto.</p>
-        <button class="main-btn" onclick="showTab('booth')">Open Photobooth →</button>
-    </div>
-</section>
 
-<section id="adminLogin" class="login-page hidden">
-    <div class="login-card">
-        <button class="back-btn" onclick="showPage('userLogin')">← Kembali</button>
-        <div class="cherry-icon">🔐</div>
-        <h2>Admin Login</h2>
-        <p>Masuk ke halaman pengelolaan.</p>
-        <input id="adminName" type="text" placeholder="Username admin">
-        <input id="adminPassword" type="password" placeholder="Password">
-        <button class="main-btn full" onclick="loginAdmin()">Login Admin</button>
-    </div>
-</section>
+        <!-- ADMIN HOME -->
+        <main id="adminHome" class="admin-page">
 
-<section id="adminDashboard" class="dashboard hidden">
-    <header class="dash-header">
-        <div class="logo">🍒 DwiarCherry Admin</div>
-        <button class="logout-btn" onclick="logout()">Keluar</button>
-    </header>
-    <div class="welcome">
-        <span>ADMIN PANEL</span>
-        <h1>Dashboard Admin</h1>
-        <p>Kelola pengguna dan galeri yang dibagikan.</p>
-    </div>
-    <div class="admin-box">
-        <h2>Welcome, Admin!</h2>
-        <p>Halaman admin berhasil dibuka.</p>
-        <p>Pengelolaan data akan kita sambungkan pada tahap berikutnya.</p>
-    </div>
-</section>
+            <div class="admin-welcome">
+                <div>
+                    <span class="small-label">ADMIN CONTROL CENTER</span>
+                    <h2>Dashboard Admin</h2>
+                    <p>Kelola data pengguna dan seluruh foto DwiarCherry.</p>
+                </div>
+                <div class="admin-label">ADMIN ACCESS</div>
+            </div>
 
-<script src="script.js"></script>
+            <div class="admin-stats">
+                <div class="admin-stat-card">
+                    <span>TOTAL USER</span>
+                    <strong id="totalUsers">0</strong>
+                    <small>Pengguna terdaftar</small>
+                </div>
+                <div class="admin-stat-card">
+                    <span>TOTAL FOTO</span>
+                    <strong id="totalAdminPhotos">0</strong>
+                    <small>Semua foto pengguna</small>
+                </div>
+            </div>
+
+            <div class="admin-info-card">
+                <h3>Selamat datang, Admin.</h3>
+                <p>
+                    Admin memiliki akses untuk melihat seluruh koleksi
+                    foto pengguna dan mengelola data yang tersedia.
+                </p>
+            </div>
+
+        </main>
+
+
+        <!-- ADMIN USERS -->
+        <main id="adminUsersPage" class="admin-page hidden">
+            <div class="page-heading">
+                <div>
+                    <span class="small-label">USER MANAGEMENT</span>
+                    <h2>Data Pengguna</h2>
+                    <p>Daftar pengguna DwiarCherry.</p>
+                </div>
+            </div>
+
+            <div id="adminUserList" class="admin-list">
+                <p>Data pengguna akan ditampilkan di sini.</p>
+            </div>
+        </main>
+
+
+        <!-- ADMIN GALLERY -->
+        <main id="adminGalleryPage" class="admin-page hidden">
+            <div class="page-heading">
+                <div>
+                    <span class="small-label">ALL COLLECTIONS</span>
+                    <h2>Semua Foto</h2>
+                    <p>Admin dapat melihat koleksi foto seluruh pengguna.</p>
+                </div>
+            </div>
+
+            <div id="adminPhotoGallery" class="photo-gallery">
+                <div class="empty-gallery">
+                    <h3>Belum ada foto</h3>
+                    <p>Foto pengguna akan ditampilkan di sini.</p>
+                </div>
+            </div>
+        </main>
+
+    </section>
+
+    <script src="script.js"></script>
 </body>
 </html>

@@ -24,6 +24,8 @@ let selectedVisibility = "private";
 
 let editorOriginalCanvas = null;
 let editingPhoto = null;
+let currentEditorPhoto = null;
+
 let decorations = [];
 let selectedDecoration = -1;
 let draggingDecoration = false;
@@ -481,6 +483,7 @@ function applyCanvasFrame(ctx, width, height, frameName) {
     };
 
     const style = styles[frameName];
+
     if (!style) {
         ctx.restore();
         return;
@@ -495,7 +498,12 @@ function applyCanvasFrame(ctx, width, height, frameName) {
 
     ctx.strokeStyle = style.line;
     ctx.lineWidth = Math.max(2, border * 0.1);
-    ctx.strokeRect(style.width / 2, style.width / 2, width - style.width, height - style.width);
+    ctx.strokeRect(
+        style.width / 2,
+        style.width / 2,
+        width - style.width,
+        height - style.width
+    );
 
     if (frameName === "korean") {
         ctx.fillStyle = "#bd7893";
@@ -556,7 +564,7 @@ function drawFlower(ctx, x, y, size) {
 }
 
 /* =====================================================
-   FOTO DAN MODE
+   FOTO DAN MODE - JEPRET SATU PER SATU
 ===================================================== */
 
 function captureFrame() {
@@ -586,19 +594,33 @@ function captureFrame() {
     return canvas;
 }
 
-async function runCountdown() {
-    if (selectedTimer <= 0) return;
+async function showPhotoCountdown(index, total) {
+    const countdown = $("cameraCountdown");
+    const status = $("cameraStatus");
 
-    for (let i = selectedTimer; i > 0; i--) {
-        if ($("cameraCountdown")) {
-            $("cameraCountdown").textContent = i;
-            $("cameraCountdown").classList.remove("hidden");
-        }
-
-        await wait(1000);
+    if (status) {
+        status.textContent = `Foto ${index} dari ${total}`;
     }
 
-    $("cameraCountdown")?.classList.add("hidden");
+    if (selectedTimer > 0) {
+        for (let i = selectedTimer; i > 0; i--) {
+            if (countdown) {
+                countdown.textContent = i;
+                countdown.classList.remove("hidden");
+            }
+
+            await wait(1000);
+        }
+    }
+
+    if (countdown) {
+        countdown.textContent = "CHEESE!";
+        countdown.classList.remove("hidden");
+    }
+
+    await wait(500);
+
+    countdown?.classList.add("hidden");
 }
 
 async function capturePhoto() {
@@ -608,21 +630,29 @@ async function capturePhoto() {
     }
 
     const button = $("captureBtn");
-    button.disabled = true;
+    if (button) button.disabled = true;
 
     try {
-        await runCountdown();
-
         let finalCanvas;
 
         if (selectedMode === "single") {
+            await showPhotoCountdown(1, 1);
             finalCanvas = captureFrame();
-        } else if (selectedMode.startsWith("strip")) {
-            const count = Number(selectedMode.replace("strip", ""));
-            finalCanvas = await captureStrip(count);
+
+        } else if (selectedMode === "strip4") {
+            finalCanvas = await captureStrip(4);
+
+        } else if (selectedMode === "strip6") {
+            finalCanvas = await captureStrip(6);
+
+        } else if (selectedMode === "strip8") {
+            finalCanvas = await captureStrip(8);
+
         } else if (selectedMode === "burst") {
             finalCanvas = await captureBurst();
+
         } else {
+            await showPhotoCountdown(1, 1);
             finalCanvas = captureFrame();
         }
 
@@ -635,13 +665,17 @@ async function capturePhoto() {
     } catch (error) {
         console.error(error);
         alert("Gagal mengambil foto: " + error.message);
+
     } finally {
-        button.disabled = false;
+        if (button) button.disabled = false;
+
         $("cameraCountdown")?.classList.add("hidden");
+
+        if ($("cameraCountdown")) {
+            $("cameraCountdown").textContent = "";
+        }
     }
 }
-
-let currentEditorPhoto = null;
 
 function drawCover(ctx, image, x, y, width, height) {
     const scale = Math.max(width / image.width, height / image.height);
@@ -665,16 +699,28 @@ async function captureStrip(count = 4) {
     const frames = [];
 
     for (let i = 0; i < count; i++) {
-        if ($("cameraStatus")) {
-            $("cameraStatus").textContent = `Foto ${i + 1} dari ${count}`;
+        await showPhotoCountdown(i + 1, count);
+
+        const photo = captureFrame();
+
+        if (!photo) {
+            throw new Error(`Foto ke-${i + 1} gagal diambil.`);
         }
 
-        if (i > 0) await wait(700);
+        frames.push(photo);
 
-        frames.push(captureFrame());
+        if (i < count - 1) {
+            if ($("cameraStatus")) {
+                $("cameraStatus").textContent =
+                    `Foto ${i + 1} selesai. Bersiap untuk foto berikutnya...`;
+            }
+
+            await wait(1200);
+        }
     }
 
     const strip = document.createElement("canvas");
+
     const width = 720;
     const photoHeight = 405;
     const margin = 25;
@@ -682,21 +728,38 @@ async function captureStrip(count = 4) {
     const footer = 100;
 
     strip.width = width;
-    strip.height = margin * 2 + count * photoHeight + (count - 1) * gap + footer;
+    strip.height =
+        margin * 2 +
+        count * photoHeight +
+        (count - 1) * gap +
+        footer;
 
     const ctx = strip.getContext("2d");
+
     ctx.fillStyle = "#fff8fb";
     ctx.fillRect(0, 0, strip.width, strip.height);
 
     frames.forEach((frame, index) => {
         const y = margin + index * (photoHeight + gap);
-        drawCover(ctx, frame, margin, y, width - margin * 2, photoHeight);
+
+        drawCover(
+            ctx,
+            frame,
+            margin,
+            y,
+            width - margin * 2,
+            photoHeight
+        );
     });
 
     ctx.fillStyle = "#bd7893";
     ctx.font = "bold 27px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("DWIARCHERRY", width / 2, strip.height - 35);
+
+    if ($("cameraStatus")) {
+        $("cameraStatus").textContent = "Semua foto berhasil diambil!";
+    }
 
     return strip;
 }
@@ -710,9 +773,11 @@ async function captureBurst() {
     }
 
     const canvas = document.createElement("canvas");
+
     const width = 1000;
     const gap = 14;
     const margin = 20;
+
     const tileWidth = (width - margin * 2 - gap) / 2;
     const tileHeight = tileWidth * 9 / 16;
 
@@ -720,12 +785,14 @@ async function captureBurst() {
     canvas.height = margin * 2 + tileHeight * 2 + gap + 65;
 
     const ctx = canvas.getContext("2d");
+
     ctx.fillStyle = "#fff7fa";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     frames.forEach((frame, index) => {
         const x = margin + (index % 2) * (tileWidth + gap);
         const y = margin + Math.floor(index / 2) * (tileHeight + gap);
+
         drawCover(ctx, frame, x, y, tileWidth, tileHeight);
     });
 
@@ -850,6 +917,8 @@ function prepareEditorDecorations() {
 
     const canvas = $("editorCanvas");
 
+    if (!canvas) return;
+
     canvas.addEventListener("pointerdown", event => {
         const rect = canvas.getBoundingClientRect();
         const x = (event.clientX - rect.left) / rect.width;
@@ -876,8 +945,16 @@ function prepareEditorDecorations() {
         if (!draggingDecoration || selectedDecoration < 0) return;
 
         const rect = canvas.getBoundingClientRect();
-        decorations[selectedDecoration].x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-        decorations[selectedDecoration].y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+
+        decorations[selectedDecoration].x = Math.max(
+            0,
+            Math.min(1, (event.clientX - rect.left) / rect.width)
+        );
+
+        decorations[selectedDecoration].y = Math.max(
+            0,
+            Math.min(1, (event.clientY - rect.top) / rect.height)
+        );
 
         renderEditor();
     });
